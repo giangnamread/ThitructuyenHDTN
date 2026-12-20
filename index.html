@@ -248,7 +248,7 @@
                             </div>
                             <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
                                 <div class="flex justify-between items-center">
-                                    <h4 class="font-bold text-sm text-amber-950">Dán Nhanh (*B là đáp án đúng)</h4>
+                                    <h4 class="font-bold text-sm text-amber-950">Dán Nhanh (Hỗ trợ "Đáp án: B" hoặc "*B.")</h4>
                                     <button type="button" onclick="insertBulkSample()" class="px-2.5 py-1 bg-white border rounded-lg text-xs font-bold">Mẫu</button>
                                 </div>
                                 <textarea id="bulk-q-input" oninput="previewBulkCount()" rows="7" class="w-full p-3 rounded-xl border text-xs font-mono bg-white"></textarea>
@@ -565,8 +565,11 @@
             if (!pool.length) { showToast("Ngân hàng kỳ này chưa có câu hỏi!"); return; }
             const examCode = Math.floor(1000 + Math.random() * 9000);
             const questions = shuffleArray(pool).slice(0, 50).map((q, idx) => {
-                const opts = shuffleArray(q.options.map((text, optIdx) => ({ text, isCorrect: optIdx === q.correctIndex })));
-                return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: opts.findIndex(o => o.isCorrect), userAnswer: null };
+                const rawCorrectIdx = Number.isInteger(Number(q.correctIndex)) ? Number(q.correctIndex) : 0;
+                const safeCorrectIdx = rawCorrectIdx >= 0 && rawCorrectIdx < q.options.length ? rawCorrectIdx : 0;
+                const opts = shuffleArray(q.options.map((text, optIdx) => ({ text, isCorrect: optIdx === safeCorrectIdx })));
+                const newCorrectIdx = opts.findIndex(o => o.isCorrect);
+                return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: newCorrectIdx >= 0 ? newCorrectIdx : 0, userAnswer: null };
             });
             currentExamState = { id: `EXAM_${Date.now()}_${examCode}`, examCode, studentName: name, grade, studentClass: stuClass, semester, semesterLabel: SEMESTER_LABELS[semester], startedAt: new Date().toLocaleString("vi-VN"), questions };
             document.getElementById("student-login-view").classList.add("hidden");
@@ -609,8 +612,8 @@
         window.finishAndGradeExam = async () => {
             closeConfirmSubmitModal(); clearInterval(examTimerInterval);
             const totalQuestions = currentExamState.questions.length;
-            const correctCount = currentExamState.questions.filter(q => q.userAnswer === q.correctIndex).length;
-            const score = Number((correctCount * 0.2).toFixed(1));
+            const correctCount = currentExamState.questions.filter(q => q.userAnswer !== null && Number(q.userAnswer) === Number(q.correctIndex)).length;
+            const score = totalQuestions > 0 ? Number(((correctCount / totalQuestions) * 10).toFixed(1)) : 0;
             const record = { ...currentExamState, submittedAt: new Date().toLocaleString("vi-VN"), totalQuestions, correctCount, wrongCount: totalQuestions - correctCount, score, classification: getClassification(score) };
             const records = getExamRecords(); records.unshift(record); saveExamRecordsLocal(records);
             currentViewingRecordId = record.id;
@@ -628,15 +631,37 @@
 
         function buildCompactSyncToken(r) {
             const L = ["A", "B", "C", "D"];
-            const ans = (r.questions || []).map(q => q.userAnswer !== null ? L[q.userAnswer] : "-").join("");
-            return ["HDTN_SS", r.id, r.examCode, encodeURIComponent(r.studentName || ""), r.grade, r.studentClass, r.semester, r.correctCount, r.totalQuestions, r.score, encodeURIComponent(r.submittedAt || ""), ans].join("|");
+            const ans = (r.questions || []).map(q => q.userAnswer !== null ? L[Number(q.userAnswer)] : "-").join("");
+            const key = (r.questions || []).map(q => L[Number(q.correctIndex)] || "A").join("");
+            return ["HDTN_SS", r.id, r.examCode, encodeURIComponent(r.studentName || ""), r.grade, r.studentClass, r.semester, r.correctCount, r.totalQuestions, r.score, encodeURIComponent(r.submittedAt || ""), ans, key].join("|");
         }
         function parseCompactSyncToken(token) {
             const p = String(token || "").trim().split("|");
             if (p[0] !== "HDTN_SS" || p.length < 11) return null;
-            const [, id, examCode, encName, grade, studentClass, semester, cStr, tStr, sStr, encTime, ans = ""] = p;
+            const [, id, examCode, encName, grade, studentClass, semester, cStr, tStr, sStr, encTime, ans = "", key = ""] = p;
             const L = ["A", "B", "C", "D"]; const score = Number(sStr) || 0; const totalQuestions = Number(tStr) || 50; const correctCount = Number(cStr) || 0;
-            return { id, examCode: Number(examCode) || examCode, studentName: decodeURIComponent(encName || ""), grade, studentClass, semester, semesterLabel: SEMESTER_LABELS[semester] || semester, submittedAt: decodeURIComponent(encTime || ""), totalQuestions, correctCount, wrongCount: Math.max(0, totalQuestions - correctCount), score, classification: getClassification(score), questions: ans.split("").map((ch, i) => ({ index: i + 1, question: `Câu ${i + 1}`, options: ["A", "B", "C", "D"], correctIndex: 0, userAnswer: L.indexOf(ch) >= 0 ? L.indexOf(ch) : null })) };
+            return {
+                id,
+                examCode: Number(examCode) || examCode,
+                studentName: decodeURIComponent(encName || ""),
+                grade,
+                studentClass,
+                semester,
+                semesterLabel: SEMESTER_LABELS[semester] || semester,
+                submittedAt: decodeURIComponent(encTime || ""),
+                totalQuestions,
+                correctCount,
+                wrongCount: Math.max(0, totalQuestions - correctCount),
+                score,
+                classification: getClassification(score),
+                questions: ans.split("").map((ch, i) => ({
+                    index: i + 1,
+                    question: `Câu ${i + 1}`,
+                    options: ["A", "B", "C", "D"],
+                    correctIndex: L.indexOf(key[i]) >= 0 ? L.indexOf(key[i]) : 0,
+                    userAnswer: L.indexOf(ch) >= 0 ? L.indexOf(ch) : null
+                }))
+            };
         }
         function renderResultSyncQR(r) { const c = document.getElementById("result-sync-qr"); if (!c || !window.QRCode) return; c.innerHTML = ""; new QRCode(c, { text: buildCompactSyncToken(r), width: 110, height: 110 }); }
         window.copyResultSyncToken = () => { const r = getExamRecords().find(x => x.id === currentViewingRecordId) || getExamRecords()[0]; if (r) { navigator.clipboard.writeText(buildCompactSyncToken(r)); showToast("Đã sao chép mã!"); } };
@@ -702,16 +727,32 @@
         };
 
         function extractBulkQuestions(raw) {
-            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean); const res = []; let cur = null;
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const res = [];
+            let cur = null;
             for (const line of lines) {
+                // Nhận diện dòng "Đáp án: B", "Đáp án đúng: C", "DA: A"...
+                const ansMatch = line.match(/^(?:Đáp\s*án(?:\s*đúng)?|DA)\s*[\:\.\-]?\s*([A-Da-d])\b/i);
+                if (ansMatch && cur) {
+                    const idx = "ABCD".indexOf(ansMatch[1].toUpperCase());
+                    if (idx >= 0) cur.correctIndex = idx;
+                    continue;
+                }
                 const m = line.match(/^(\*)?([A-Da-d])[\.\:\)]\s*(.+)$/);
-                if (m && cur) { const idx = "ABCD".indexOf(m[2].toUpperCase()); cur.options[idx] = m[3].trim(); if (m[1]) cur.correctIndex = idx; }
-                else { if (cur && cur.options.every(Boolean)) res.push(cur); cur = { question: line.replace(/^(?:Câu\s*\d+[\.\:\)]\s*)/i, ""), options: ["", "", "", ""], correctIndex: 0 }; }
+                if (m && cur) {
+                    const idx = "ABCD".indexOf(m[2].toUpperCase());
+                    cur.options[idx] = m[3].trim();
+                    if (m[1]) cur.correctIndex = idx;
+                } else {
+                    if (cur && cur.options.every(Boolean)) res.push(cur);
+                    cur = { question: line.replace(/^(?:Câu\s*\d+[\.\:\)]\s*)/i, ""), options: ["", "", "", ""], correctIndex: 0 };
+                }
             }
-            if (cur && cur.options.every(Boolean)) res.push(cur); return res;
+            if (cur && cur.options.every(Boolean)) res.push(cur);
+            return res;
         }
         window.previewBulkCount = () => { document.getElementById("bulk-preview-count").textContent = `${extractBulkQuestions(document.getElementById("bulk-q-input").value || "").length} câu`; };
-        window.insertBulkSample = () => { document.getElementById("bulk-q-input").value = "Câu 1: Mục tiêu HĐTN?\nA. Học thuộc\n*B. Hình thành năng lực\nC. Thi đua\nD. Giảm giờ"; previewBulkCount(); };
+        window.insertBulkSample = () => { document.getElementById("bulk-q-input").value = "Câu 1: Mục tiêu HĐTN?\nA. Học thuộc\nB. Hình thành năng lực\nC. Thi đua\nD. Giảm giờ\nĐáp án: B"; previewBulkCount(); };
         window.parseBulkQuestions = async () => {
             const items = extractBulkQuestions(document.getElementById("bulk-q-input").value || "");
             if (!items.length) { showToast("Không nhận diện được câu hỏi!"); return; }
@@ -728,7 +769,13 @@
             const pool = getQuestionBank()[`${grade}_${sem}`] || [];
             const codes = (document.getElementById("exp4-codes")?.value || "101,102,103,104").split(",").map(s => s.trim()).filter(Boolean);
             const cnt = Math.min(Number(document.getElementById("exp4-qcount")?.value || 50), pool.length);
-            generatedFourExams = [0, 1, 2, 3].map(i => ({ code: codes[i] || String(101 + i), grade, semester: sem, semesterLabel: SEMESTER_LABELS[sem], questions: shuffleArray(pool).slice(0, cnt).map((q, idx) => { const opts = shuffleArray(q.options.map((text, oIdx) => ({ text, isCorrect: oIdx === q.correctIndex }))); return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: opts.findIndex(o => o.isCorrect) }; }) }));
+            generatedFourExams = [0, 1, 2, 3].map(i => ({ code: codes[i] || String(101 + i), grade, semester: sem, semesterLabel: SEMESTER_LABELS[sem], questions: shuffleArray(pool).slice(0, cnt).map((q, idx) => {
+                const rawCorrectIdx = Number.isInteger(Number(q.correctIndex)) ? Number(q.correctIndex) : 0;
+                const safeCorrectIdx = rawCorrectIdx >= 0 && rawCorrectIdx < q.options.length ? rawCorrectIdx : 0;
+                const opts = shuffleArray(q.options.map((text, oIdx) => ({ text, isCorrect: oIdx === safeCorrectIdx })));
+                const newCorrectIdx = opts.findIndex(o => o.isCorrect);
+                return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: newCorrectIdx >= 0 ? newCorrectIdx : 0 };
+            }) }));
             document.getElementById("exp4-preview-grid").innerHTML = generatedFourExams.map(ex => `<div class="bg-white border rounded-2xl p-4"><span class="px-3 py-1 rounded bg-indigo-600 text-white text-xs font-bold">MÃ ĐỀ ${ex.code}</span><span class="text-xs font-bold ml-2">${ex.questions.length} câu</span></div>`).join("");
         };
 
