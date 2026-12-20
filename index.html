@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Thi & Chấm Thi Trực Tuyến Môn HĐTN - TT GDNN-GDTX Gio Linh</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
+        .font-serif-vn { font-family: 'Times New Roman', Times, serif; }
+        @media print {
+            body * { visibility: hidden; }
+            #print-area, #print-area * { visibility: visible; }
+            #print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 12mm; background: #fff; }
+            .no-print { display: none !important; }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 space-y-2 no-print"></div>
+    <div id="print-area" class="hidden print:block"></div>
+
+    <!-- HEADER -->
+    <header class="bg-gradient-to-r from-indigo-900 via-blue-900 to-indigo-800 text-white shadow-lg sticky top-0 z-40 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white/10 p-2.5 rounded-xl border border-white/20">
+                    <i class="fa-solid fa-graduation-cap text-2xl text-amber-300"></i>
+                </div>
+                <div>
+                    <p class="text-[11px] uppercase tracking-wider text-amber-300 font-semibold">Sở GD-ĐT Quảng Trị • TT GDNN-GDTX Gio Linh</p>
+                    <h1 class="text-base sm:text-lg font-bold">HỆ THỐNG KHẢO THÍ TRỰC TUYẾN MÔN HĐTN</h1>
+                    <div class="flex flex-wrap items-center gap-2 text-xs text-blue-200">
+                        <span>GV: <strong class="text-white">Nguyễn Giang Nam</strong></span>
+                        <span>•</span>
+                        <span id="server-status-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30">
+                            <span id="server-status-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span id="server-status-text">Đang khởi tạo Firestore...</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 bg-white/10 p-1 rounded-xl border border-white/15">
+                <button id="nav-student-btn" onclick="switchMainMode('student')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-900 shadow flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-pen"></i><span>Học Sinh Thi</span>
+                </button>
+                <button id="nav-teacher-btn" onclick="switchMainMode('teacher')" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-white hover:bg-white/10 flex items-center gap-1.5">
+                    <i class="fa-solid fa-user-shield"></i><span>Giáo Viên</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <!-- HỌC SINH -->
+        <section id="section-student" class="space-y-6">
+            <div id="student-login-view" class="max-w-xl mx-auto bg-white rounded-3xl shadow-md border border-slate-200 overflow-hidden">
+                <div class="bg-gradient-to-r from-indigo-700 to-blue-700 px-6 py-5 text-white">
+                    <h2 class="text-xl font-bold">ĐĂNG NHẬP PHÒNG THI TRỰC TUYẾN</h2>
+                    <p class="text-xs text-blue-100 mt-0.5">Môn: Hoạt động trải nghiệm, hướng nghiệp • Lưu Firestore giangnam146</p>
+                </div>
+                <form onsubmit="startExam(event)" class="p-6 space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Họ và tên học sinh *</label>
+                        <input type="text" id="stu-name" required placeholder="VD: Nguyễn Văn An" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-indigo-500">
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Khối *</label>
+                            <select id="stu-grade" onchange="updateClassOptions()" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                                <option value="10">Khối 10</option>
+                                <option value="11">Khối 11</option>
+                                <option value="12" selected>Khối 12</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Lớp *</label>
+                            <select id="stu-class" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white"></select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase mb-1">Kỳ thi *</label>
+                        <select id="stu-semester" onchange="updateAvailableBankInfo()" class="w-full px-4 py-3 rounded-xl border border-slate-300 text-sm font-semibold bg-white">
+                            <option value="CK1">Bài thi Cuối kỳ I</option>
+                            <option value="CK2">Bài thi Cuối kỳ II</option>
+                        </select>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+                        <span>Số câu hỏi trong ngân hàng:</span>
+                        <strong id="available-q-count" class="text-indigo-700 text-sm">0 câu</strong>
+                    </div>
+                    <div id="offline-queue-banner" class="hidden p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-900 flex items-center justify-between gap-2">
+                        <span>Có <strong id="offline-queue-count">0</strong> bài thi chờ đồng bộ Firestore.</span>
+                        <button type="button" onclick="syncPendingOfflineRecords(true)" class="px-3 py-1.5 bg-blue-600 text-white rounded-lg font-bold">Đồng bộ ngay</button>
+                    </div>
+                    <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg flex items-center justify-center gap-2 text-sm">
+                        <i class="fa-solid fa-play"></i><span>BẮT ĐẦU LÀM BÀI THI</span>
+                    </button>
+                </form>
+            </div>
+
+            <div id="student-exam-view" class="hidden space-y-4">
+                <div class="bg-white rounded-2xl shadow-sm border p-4 flex flex-wrap items-center justify-between gap-4 sticky top-[76px] z-30">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-600 text-white px-3.5 py-2 rounded-xl text-center">
+                            <span class="block text-[10px] uppercase opacity-80">Mã đề</span>
+                            <strong id="exam-code-badge" class="text-lg font-extrabold">----</strong>
+                        </div>
+                        <div>
+                            <h3 id="exam-student-info" class="font-bold text-slate-900 text-sm sm:text-base">---</h3>
+                            <p id="exam-meta-info" class="text-xs text-slate-500">---</p>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="bg-rose-50 border border-rose-200 px-4 py-2 rounded-xl text-center">
+                            <span class="block text-[10px] font-bold uppercase text-rose-600">Thời gian</span>
+                            <span id="exam-timer" class="text-lg font-extrabold text-rose-700 font-mono">45:00</span>
+                        </div>
+                        <button onclick="openConfirmSubmitModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-3 rounded-xl font-bold text-sm">Nộp Bài</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                    <div id="exam-questions-container" class="lg:col-span-8 space-y-4"></div>
+                    <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border p-4 sticky top-[160px]">
+                        <div class="flex items-center justify-between border-b pb-3 mb-3">
+                            <h4 class="font-bold text-sm">Theo Dõi Câu Hỏi</h4>
+                            <span id="answered-progress" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">0/50</span>
+                        </div>
+                        <div id="omr-grid" class="grid grid-cols-5 gap-2 max-h-[380px] overflow-y-auto"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="student-result-view" class="hidden space-y-5">
+                <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+                    <div>
+                        <h3 class="font-bold text-emerald-950 text-base">Đã chấm thi tự động!</h3>
+                        <p id="save-destination-note" class="text-xs text-emerald-700">Đang kiểm tra trạng thái lưu Firestore...</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button onclick="window.print()" class="bg-indigo-600 text-white px-4 py-2 rounded-xl text-xs font-bold">In Phiếu</button>
+                        <button onclick="downloadSingleRecordJSON()" class="bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-bold">Tải JSON</button>
+                        <button onclick="resetToLogin()" class="bg-white border px-4 py-2 rounded-xl text-xs font-bold">Thi Lượt Mới</button>
+                    </div>
+                </div>
+                <div class="bg-white border-2 border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4 no-print">
+                    <div class="flex items-center gap-4">
+                        <div id="result-sync-qr" class="p-2 border rounded-xl"></div>
+                        <div>
+                            <h4 class="font-bold text-sm">Mã QR Nộp Nhanh Dự Phòng</h4>
+                            <p class="text-xs text-slate-500">Dùng khi mất mạng để giáo viên gom phiếu.</p>
+                        </div>
+                    </div>
+                    <button type="button" onclick="copyResultSyncToken()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Sao Chép Mã</button>
+                </div>
+                <div id="result-sheet-wrapper" class="flex justify-center"></div>
+            </div>
+        </section>
+
+        <!-- GIÁO VIÊN -->
+        <section id="section-teacher" class="hidden space-y-6">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+                <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-500 uppercase font-semibold">Tổng phiếu</p><p id="stat-total-exams" class="text-2xl font-bold mt-1">0</p></div>
+                <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-500 uppercase font-semibold">Điểm TB</p><p id="stat-avg-score" class="text-2xl font-bold text-indigo-600 mt-1">0.0</p></div>
+                <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-500 uppercase font-semibold">Đạt (≥ 5.0)</p><p id="stat-pass-rate" class="text-2xl font-bold text-emerald-600 mt-1">0%</p></div>
+                <div class="bg-white p-5 rounded-2xl border"><p class="text-xs text-slate-500 uppercase font-semibold">Ngân hàng</p><p id="stat-total-questions" class="text-xl font-bold text-amber-600 mt-1">0 Câu</p></div>
+            </div>
+
+            <div class="bg-white rounded-2xl border overflow-hidden no-print">
+                <div class="border-b px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3 bg-slate-50">
+                    <div class="flex flex-wrap gap-2 py-3">
+                        <button onclick="switchTeacherSubTab('records')" id="subtab-records" class="px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white">Kho Phiếu Chấm</button>
+                        <button onclick="switchTeacherSubTab('bank')" id="subtab-bank" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200">Ngân Hàng Câu Hỏi</button>
+                        <button onclick="switchTeacherSubTab('export4')" id="subtab-export4" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200">Xuất 4 Đề Word</button>
+                        <button onclick="switchTeacherSubTab('tunnel')" id="subtab-tunnel" class="px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200">Mã QR & Cấu Hình</button>
+                    </div>
+                    <div class="flex items-center gap-2 py-2">
+                        <button onclick="syncAllToFirebase()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-emerald-600 text-white">Đẩy Lên Firestore</button>
+                        <button onclick="logoutTeacher()" class="px-3 py-1.5 rounded-xl text-xs font-bold text-rose-600 border border-rose-200">Đăng xuất</button>
+                    </div>
+                </div>
+
+                <div id="teacher-panel-records" class="p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex flex-wrap gap-2">
+                            <input type="text" id="filter-search" oninput="renderRecordsTable()" placeholder="Tìm tên, mã đề..." class="px-3.5 py-2 rounded-xl border text-sm">
+                            <select id="filter-grade" onchange="renderRecordsTable()" class="px-3.5 py-2 rounded-xl border text-sm bg-white">
+                                <option value="">Tất cả Khối</option><option value="10">Khối 10</option><option value="11">Khối 11</option><option value="12">Khối 12</option>
+                            </select>
+                            <select id="filter-semester" onchange="renderRecordsTable()" class="px-3.5 py-2 rounded-xl border text-sm bg-white">
+                                <option value="">Tất cả Kỳ</option><option value="CK1">Cuối kỳ I</option><option value="CK2">Cuối kỳ II</option>
+                            </select>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button onclick="openCollectRecordsModal()" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Gom QR</button>
+                            <button onclick="exportAllJSON()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Xuất JSON</button>
+                            <button onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">Xuất CSV</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto border rounded-xl">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-600 uppercase text-[11px] font-bold border-b">
+                                    <th class="py-3 px-3">STT</th><th class="py-3 px-3">Mã Đề</th><th class="py-3 px-3">Học Sinh</th>
+                                    <th class="py-3 px-3">Lớp</th><th class="py-3 px-3">Kỳ</th><th class="py-3 px-3">Thời Gian</th>
+                                    <th class="py-3 px-3">Đúng</th><th class="py-3 px-3">Điểm</th><th class="py-3 px-3">Xếp Loại</th><th class="py-3 px-3 text-right">Thao Tác</th>
+                                </tr>
+                            </thead>
+                            <tbody id="records-table-body" class="divide-y"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="teacher-panel-bank" class="hidden p-4 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3 bg-indigo-50 p-4 rounded-2xl border border-indigo-100">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <select id="bank-grade" onchange="renderBankManager()" class="px-3 py-2 rounded-xl border bg-white text-sm font-bold">
+                                <option value="10">Khối 10</option><option value="11">Khối 11</option><option value="12" selected>Khối 12</option>
+                            </select>
+                            <select id="bank-semester" onchange="renderBankManager()" class="px-3 py-2 rounded-xl border bg-white text-sm font-bold">
+                                <option value="CK1">Cuối kỳ I</option><option value="CK2">Cuối kỳ II</option>
+                            </select>
+                            <strong id="bank-current-count" class="bg-white px-4 py-2 rounded-xl border text-indigo-700 text-sm">0 / 500 câu</strong>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="exportQuestionBankJSON()" class="px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Xuất Bank</button>
+                            <button onclick="clearCurrentBank()" class="px-3.5 py-2 rounded-xl bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold">Xóa Kỳ</button>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                        <div class="lg:col-span-5 space-y-4">
+                            <div class="bg-slate-50 border rounded-2xl p-4 space-y-2.5">
+                                <h4 class="font-bold text-sm">Thêm Câu Hỏi</h4>
+                                <textarea id="new-q-text" rows="2" placeholder="Nội dung câu hỏi..." class="w-full p-2.5 rounded-xl border text-xs bg-white"></textarea>
+                                <input id="new-q-a" placeholder="Đáp án A" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                                <input id="new-q-b" placeholder="Đáp án B" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                                <input id="new-q-c" placeholder="Đáp án C" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                                <input id="new-q-d" placeholder="Đáp án D" class="w-full px-3 py-2 rounded-xl border text-xs bg-white">
+                                <div class="flex justify-between items-center pt-1">
+                                    <select id="new-q-ans" class="px-3 py-1.5 rounded-lg border text-xs font-bold bg-white">
+                                        <option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option>
+                                    </select>
+                                    <button type="button" onclick="addSingleQuestion()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Lưu</button>
+                                </div>
+                            </div>
+                            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                                <div class="flex justify-between items-center">
+                                    <h4 class="font-bold text-sm text-amber-950">Dán Nhanh (*B là đáp án đúng)</h4>
+                                    <button type="button" onclick="insertBulkSample()" class="px-2.5 py-1 bg-white border rounded-lg text-xs font-bold">Mẫu</button>
+                                </div>
+                                <textarea id="bulk-q-input" oninput="previewBulkCount()" rows="7" class="w-full p-3 rounded-xl border text-xs font-mono bg-white"></textarea>
+                                <div class="flex justify-between text-xs"><span>Nhận diện: <strong id="bulk-preview-count">0 câu</strong></span></div>
+                                <button type="button" onclick="parseBulkQuestions()" class="w-full py-2.5 bg-amber-600 text-white rounded-xl text-xs font-bold">Nạp Lên Firestore</button>
+                            </div>
+                        </div>
+                        <div id="bank-questions-list" class="lg:col-span-7 space-y-3 max-h-[620px] overflow-y-auto"></div>
+                    </div>
+                </div>
+
+                <div id="teacher-panel-export4" class="hidden p-4 sm:p-6 space-y-4">
+                    <div class="flex flex-wrap gap-3 items-end bg-blue-50 p-4 rounded-2xl border border-blue-200">
+                        <select id="exp4-grade" onchange="generateFourSpecialtyExams()" class="px-3 py-2 rounded-xl border bg-white text-sm font-bold"><option value="10">Khối 10</option><option value="11">Khối 11</option><option value="12" selected>Khối 12</option></select>
+                        <select id="exp4-semester" onchange="generateFourSpecialtyExams()" class="px-3 py-2 rounded-xl border bg-white text-sm font-bold"><option value="CK1">Cuối kỳ I</option><option value="CK2">Cuối kỳ II</option></select>
+                        <input id="exp4-qcount" type="number" value="50" min="1" max="100" onchange="generateFourSpecialtyExams()" class="w-24 px-3 py-2 rounded-xl border bg-white text-sm font-bold">
+                        <input id="exp4-codes" value="101,102,103,104" onchange="generateFourSpecialtyExams()" class="w-44 px-3 py-2 rounded-xl border bg-white text-sm font-mono font-bold">
+                        <button type="button" onclick="generateFourSpecialtyExams()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Trộn Lại 4 Đề</button>
+                        <button type="button" onclick="exportFourExamsWordAllInOne()" class="px-4 py-2 bg-blue-700 text-white rounded-xl text-xs font-bold">Tải Word (4 Đề + Đáp Án)</button>
+                    </div>
+                    <div id="exp4-preview-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                </div>
+
+                <div id="teacher-panel-tunnel" class="hidden p-4 sm:p-6">
+                    <div class="max-w-xl mx-auto bg-white border-2 border-indigo-200 rounded-2xl p-6 text-center space-y-4">
+                        <h4 class="font-bold text-lg">MÃ QR PHÒNG THI HĐTN</h4>
+                        <input id="tunnel-public-url" oninput="updateTunnelQR()" class="w-full px-3 py-2 border rounded-xl text-xs font-mono">
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="qr-preset-grade" onchange="updateTunnelQR()" class="px-3 py-2 border rounded-xl text-xs font-bold"><option value="">Tự chọn Khối</option><option value="10">Khối 10</option><option value="11">Khối 11</option><option value="12">Khối 12</option></select>
+                            <select id="qr-preset-sem" onchange="updateTunnelQR()" class="px-3 py-2 border rounded-xl text-xs font-bold"><option value="">Tự chọn Kỳ</option><option value="CK1">Cuối kỳ I</option><option value="CK2">Cuối kỳ II</option></select>
+                        </div>
+                        <div id="student-qr-container" class="flex justify-center"></div>
+                        <p id="qr-final-url-display" class="text-xs font-mono text-indigo-700 break-all"></p>
+                        <button type="button" onclick="openFullScreenQRModal()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">Phóng To Chiếu Lớp</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- MODALS -->
+    <div id="modal-teacher-login" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4 no-print">
+        <form onsubmit="submitTeacherLogin(event)" class="bg-white rounded-2xl max-w-sm w-full p-6 space-y-3">
+            <div class="flex justify-between items-center"><h3 class="font-bold">Xác Thực Giáo Viên</h3><button type="button" onclick="closeTeacherLoginModal()"><i class="fa-solid fa-xmark"></i></button></div>
+            <input type="password" id="teacher-pwd-input" required placeholder="Nhập mật khẩu giáo viên" class="w-full px-4 py-2.5 rounded-xl border text-sm">
+            <p id="teacher-pwd-error" class="text-xs text-rose-600 font-semibold hidden">Mật khẩu không đúng!</p>
+            <button type="submit" class="w-full py-2.5 bg-indigo-600 text-white font-bold rounded-xl text-sm">Đăng Nhập</button>
+        </form>
+    </div>
+
+    <div id="modal-confirm-submit" class="fixed inset-0 bg-slate-900/60 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 class="font-bold text-lg">Xác Nhận Nộp Bài?</h3>
+            <p id="confirm-submit-msg" class="text-sm text-slate-600"></p>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeConfirmSubmitModal()" class="px-4 py-2 rounded-xl border text-sm font-semibold">Làm tiếp</button>
+                <button onclick="finishAndGradeExam()" class="px-5 py-2 rounded-xl bg-emerald-600 text-white text-sm font-bold">Nộp Ngay</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-view-record" class="fixed inset-0 bg-slate-900/70 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-slate-100 rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden">
+            <div class="bg-white px-6 py-3.5 border-b flex justify-between items-center">
+                <h3 class="font-bold text-sm">Chi Tiết Phiếu Chấm</h3>
+                <div class="flex gap-2">
+                    <button onclick="window.print()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-bold">In A4</button>
+                    <button onclick="closeViewRecordModal()" class="px-3 py-2 bg-slate-200 rounded-xl text-xs font-bold">Đóng</button>
+                </div>
+            </div>
+            <div id="modal-record-content" class="p-6 overflow-y-auto flex justify-center"></div>
+        </div>
+    </div>
+
+    <div id="modal-fullscreen-qr" class="fixed inset-0 bg-slate-950/90 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-3xl max-w-lg w-full p-8 text-center space-y-4 relative">
+            <button onclick="closeFullScreenQRModal()" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100"><i class="fa-solid fa-xmark"></i></button>
+            <h3 class="text-xl font-extrabold">QUÉT MÃ QR VÀO PHÒNG THI HĐTN</h3>
+            <div id="fullscreen-qr-container" class="flex justify-center"></div>
+            <p id="fullscreen-qr-url" class="text-xs font-mono text-indigo-700 break-all"></p>
+        </div>
+    </div>
+
+    <div id="modal-collect-records" class="fixed inset-0 bg-slate-900/70 z-50 hidden flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl max-w-xl w-full overflow-hidden">
+            <div class="bg-amber-600 px-6 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-base">Gom Phiếu Chấm Từ Mã Nhanh</h3>
+                <button type="button" onclick="closeCollectRecordsModal()"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-6 space-y-3">
+                <textarea id="collect-token-input" rows="5" placeholder="Dán chuỗi mã HDTN_SS|..." class="w-full p-3 rounded-xl border text-xs font-mono"></textarea>
+                <div class="flex justify-end gap-2">
+                    <button type="button" onclick="closeCollectRecordsModal()" class="px-4 py-2 rounded-xl border text-xs font-bold">Đóng</button>
+                    <button type="button" onclick="importFromSyncTokens()" class="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-bold">Gom & Lưu Firestore</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+        import { getFirestore, collection, doc, setDoc, getDoc, getDocs, deleteDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+        // Kết nối trực tiếp Cloud Firestore theo đúng Project ID trên ảnh (giangnam146-8081e)
+        const firebaseConfig = {
+            projectId: "giangnam146-8081e",
+            authDomain: "giangnam146-8081e.firebaseapp.com",
+            storageBucket: "giangnam146-8081e.appspot.com"
+        };
+
+        const PROJECT_KEY = "giangnam146";
+        const SUBMISSIONS_PATH = ["artifacts", PROJECT_KEY, "public", "data", `${PROJECT_KEY}_submissions`];
+        const BANK_DOC_PATH = ["artifacts", PROJECT_KEY, "public", "data", `${PROJECT_KEY}_bank`, "main"];
+
+        const TEACHER_NAME = "Nguyễn Giang Nam";
+        const SUBJECT_NAME = "Hoạt động trải nghiệm, hướng nghiệp";
+        const TEACHER_PASSWORD = "Nam420462@";
+        const MAX_BANK_QUESTIONS = 500;
+        const STORAGE_KEY_BANK = "HDTN_GIOLINH_BANK_V1";
+        const STORAGE_KEY_RECORDS = "HDTN_GIOLINH_RECORDS_V1";
+        const STORAGE_KEY_PENDING = "HDTN_GIOLINH_PENDING_FS_V1";
+        const STORAGE_KEY_TUNNEL = "HDTN_GIOLINH_TUNNEL_V1";
+
+        const GRADE_CLASSES = { "10": ["10A", "10B", "10C", "10D", "10E"], "11": ["11A", "11B", "11C", "11D"], "12": ["12A", "12B", "12C", "12D", "12E"] };
+        const SEMESTER_LABELS = { CK1: "Bài thi Cuối kỳ I", CK2: "Bài thi Cuối kỳ II" };
+
+        let db = null;
+        let isTeacherAuthenticated = false;
+        let currentExamState = null;
+        let currentViewingRecordId = null;
+        let examTimerInterval = null;
+        let secondsRemaining = 45 * 60;
+        let generatedFourExams = [];
+
+        function showToast(msg) {
+            const box = document.getElementById("toast-container");
+            const el = document.createElement("div");
+            el.className = "bg-slate-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl";
+            el.textContent = msg;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3500);
+        }
+
+        function escapeHTML(str) {
+            return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        }
+
+        function setFirestoreStatus(online, label) {
+            const badge = document.getElementById("server-status-badge");
+            const dot = document.getElementById("server-status-dot");
+            const text = document.getElementById("server-status-text");
+            if (!badge || !dot || !text) return;
+            badge.className = online
+                ? "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/20 text-emerald-200 border border-emerald-400/40"
+                : "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-200 border border-amber-400/30";
+            dot.className = `w-2 h-2 rounded-full ${online ? "bg-emerald-400" : "bg-amber-400"}`;
+            text.textContent = label || (online ? "Firestore Online (giangnam146_submissions)" : "Offline (Lưu máy)");
+        }
+
+        function getQuestionBank() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_BANK) || "{}"); } catch { return {}; } }
+        function getExamRecords() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_RECORDS) || "[]"); } catch { return []; } }
+        function saveExamRecordsLocal(r) { localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(r)); }
+        function getPendingQueue() { try { return JSON.parse(localStorage.getItem(STORAGE_KEY_PENDING) || "[]"); } catch { return []; } }
+
+        function enqueuePending(rec) {
+            const q = getPendingQueue();
+            if (!q.some(x => x.id === rec.id)) { q.push(rec); localStorage.setItem(STORAGE_KEY_PENDING, JSON.stringify(q)); }
+            updateOfflineQueueBanner();
+        }
+
+        function updateOfflineQueueBanner() {
+            const q = getPendingQueue();
+            const b = document.getElementById("offline-queue-banner");
+            const c = document.getElementById("offline-queue-count");
+            if (b && c) { c.textContent = q.length; b.classList.toggle("hidden", q.length === 0); }
+        }
+
+        async function saveBank(bank) {
+            localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(bank));
+            updateAvailableBankInfo();
+            if (db) {
+                try { await setDoc(doc(db, ...BANK_DOC_PATH), { project: PROJECT_KEY, data: bank, updatedAt: serverTimestamp() }, { merge: true }); } catch {}
+            }
+        }
+
+        async function saveRecordToFirestore(rec) {
+            if (!db) { enqueuePending(rec); return false; }
+            try {
+                await setDoc(doc(db, ...SUBMISSIONS_PATH, String(rec.id)), { ...rec, project: PROJECT_KEY, savedAt: serverTimestamp() }, { merge: true });
+                setFirestoreStatus(true);
+                return true;
+            } catch {
+                enqueuePending(rec);
+                return false;
+            }
+        }
+
+        window.syncPendingOfflineRecords = async function (notify = false) {
+            if (!db) { if (notify) showToast("Chưa kết nối Firestore."); return; }
+            const q = getPendingQueue();
+            const rem = [];
+            let ok = 0;
+            for (const rec of q) {
+                try { await setDoc(doc(db, ...SUBMISSIONS_PATH, String(rec.id)), { ...rec, project: PROJECT_KEY, syncedAt: serverTimestamp() }, { merge: true }); ok++; }
+                catch { rem.push(rec); }
+            }
+            localStorage.setItem(STORAGE_KEY_PENDING, JSON.stringify(rem));
+            updateOfflineQueueBanner();
+            if (notify) showToast(`Đã đồng bộ ${ok} phiếu lên Firestore.`);
+        };
+
+        window.syncAllToFirebase = async function () {
+            if (!db) { showToast("Chưa kết nối được Firestore giangnam146-8081e."); return; }
+            await saveBank(getQuestionBank());
+            for (const r of getExamRecords()) await saveRecordToFirestore(r);
+            showToast("Đã đồng bộ ngân hàng & phiếu lên Firestore!");
+        };
+
+        async function initFirestore() {
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                const bankSnap = await getDoc(doc(db, ...BANK_DOC_PATH));
+                if (bankSnap.exists() && bankSnap.data()?.data) {
+                    localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(bankSnap.data().data));
+                    updateAvailableBankInfo();
+                }
+                const snap = await getDocs(collection(db, ...SUBMISSIONS_PATH));
+                const list = [];
+                snap.forEach(d => list.push({ id: d.id, ...d.data() }));
+                if (list.length) {
+                    list.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+                    saveExamRecordsLocal(list);
+                }
+                await window.syncPendingOfflineRecords(false);
+                setFirestoreStatus(true, "Firestore Online (giangnam146_submissions)");
+                onSnapshot(collection(db, ...SUBMISSIONS_PATH), (s) => {
+                    const live = [];
+                    s.forEach(d => live.push({ id: d.id, ...d.data() }));
+                    live.sort((a, b) => String(b.id).localeCompare(String(a.id)));
+                    saveExamRecordsLocal(live);
+                    if (isTeacherAuthenticated) renderTeacherDashboard();
+                }, (err) => {
+                    console.error("Firestore onSnapshot error:", err);
+                    setFirestoreStatus(false, "Lỗi quyền Firestore (Kiểm tra Rules)");
+                });
+            } catch (err) {
+                console.error("Firestore init error:", err);
+                setFirestoreStatus(false, "Offline / Lỗi kết nối Firestore");
+            }
+        }
+
+        function downloadJSON(data, name) {
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+            const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        }
+
+        window.switchMainMode = function (mode) {
+            const isStu = mode === "student";
+            if (!isStu && !isTeacherAuthenticated) {
+                document.getElementById("teacher-pwd-input").value = "";
+                document.getElementById("teacher-pwd-error").classList.add("hidden");
+                document.getElementById("modal-teacher-login").classList.remove("hidden");
+                return;
+            }
+            document.getElementById("section-student").classList.toggle("hidden", !isStu);
+            document.getElementById("section-teacher").classList.toggle("hidden", isStu);
+            document.getElementById("nav-student-btn").className = isStu ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-900 shadow flex items-center gap-1.5" : "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-white hover:bg-white/10 flex items-center gap-1.5";
+            document.getElementById("nav-teacher-btn").className = !isStu ? "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white text-indigo-900 shadow flex items-center gap-1.5" : "px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-white hover:bg-white/10 flex items-center gap-1.5";
+            if (!isStu) { renderTeacherDashboard(); renderBankManager(); generateFourSpecialtyExams(); updateTunnelQR(); }
+        };
+
+        window.closeTeacherLoginModal = () => document.getElementById("modal-teacher-login").classList.add("hidden");
+        window.submitTeacherLogin = (e) => {
+            e.preventDefault();
+            if (document.getElementById("teacher-pwd-input").value === TEACHER_PASSWORD) {
+                isTeacherAuthenticated = true; closeTeacherLoginModal(); switchMainMode("teacher");
+            } else document.getElementById("teacher-pwd-error").classList.remove("hidden");
+        };
+        window.logoutTeacher = () => { isTeacherAuthenticated = false; switchMainMode("student"); };
+
+        window.switchTeacherSubTab = (tab) => {
+            ["records", "bank", "export4", "tunnel"].forEach(n => {
+                document.getElementById(`teacher-panel-${n}`).classList.toggle("hidden", n !== tab);
+                document.getElementById(`subtab-${n}`).className = n === tab ? "px-4 py-2 rounded-xl text-sm font-bold bg-indigo-600 text-white" : "px-4 py-2 rounded-xl text-sm font-bold text-slate-600 hover:bg-slate-200";
+            });
+            if (tab === "export4") generateFourSpecialtyExams();
+            if (tab === "tunnel") updateTunnelQR();
+        };
+
+        window.updateClassOptions = () => {
+            const g = document.getElementById("stu-grade").value;
+            document.getElementById("stu-class").innerHTML = (GRADE_CLASSES[g] || []).map(c => `<option value="${c}">Lớp ${c}</option>`).join("");
+            updateAvailableBankInfo();
+        };
+        window.updateAvailableBankInfo = () => {
+            const key = `${document.getElementById("stu-grade").value}_${document.getElementById("stu-semester").value}`;
+            document.getElementById("available-q-count").textContent = `${(getQuestionBank()[key] || []).length} câu`;
+        };
+
+        function shuffleArray(arr) {
+            const c = [...arr];
+            for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
+            return c;
+        }
+
+        window.startExam = (e) => {
+            e.preventDefault();
+            const name = document.getElementById("stu-name").value.trim();
+            const grade = document.getElementById("stu-grade").value;
+            const stuClass = document.getElementById("stu-class").value;
+            const semester = document.getElementById("stu-semester").value;
+            const pool = getQuestionBank()[`${grade}_${semester}`] || [];
+            if (!pool.length) { showToast("Ngân hàng kỳ này chưa có câu hỏi!"); return; }
+            const examCode = Math.floor(1000 + Math.random() * 9000);
+            const questions = shuffleArray(pool).slice(0, 50).map((q, idx) => {
+                const opts = shuffleArray(q.options.map((text, optIdx) => ({ text, isCorrect: optIdx === q.correctIndex })));
+                return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: opts.findIndex(o => o.isCorrect), userAnswer: null };
+            });
+            currentExamState = { id: `EXAM_${Date.now()}_${examCode}`, examCode, studentName: name, grade, studentClass: stuClass, semester, semesterLabel: SEMESTER_LABELS[semester], startedAt: new Date().toLocaleString("vi-VN"), questions };
+            document.getElementById("student-login-view").classList.add("hidden");
+            document.getElementById("student-result-view").classList.add("hidden");
+            document.getElementById("student-exam-view").classList.remove("hidden");
+            document.getElementById("exam-code-badge").textContent = examCode;
+            document.getElementById("exam-student-info").textContent = `${name} — Lớp ${stuClass}`;
+            document.getElementById("exam-meta-info").textContent = `${SEMESTER_LABELS[semester]} (${questions.length} câu)`;
+            renderExamQuestions();
+            clearInterval(examTimerInterval);
+            secondsRemaining = 45 * 60;
+            examTimerInterval = setInterval(() => {
+                secondsRemaining--;
+                document.getElementById("exam-timer").textContent = `${String(Math.floor(Math.max(0, secondsRemaining) / 60)).padStart(2, "0")}:${String(Math.max(0, secondsRemaining) % 60).padStart(2, "0")}`;
+                if (secondsRemaining <= 0) finishAndGradeExam();
+            }, 1000);
+        };
+
+        function renderExamQuestions() {
+            const letters = ["A", "B", "C", "D"];
+            document.getElementById("exam-questions-container").innerHTML = currentExamState.questions.map((q, qIdx) => `
+                <div id="q-card-${qIdx}" class="bg-white rounded-2xl border p-5 space-y-3">
+                    <div class="flex gap-3"><span class="px-2.5 py-1 rounded-lg bg-indigo-100 text-indigo-800 font-bold text-xs">Câu ${q.index}</span><p class="font-semibold text-sm sm:text-base">${escapeHTML(q.question)}</p></div>
+                    <div class="grid gap-2">${q.options.map((opt, oIdx) => `<label onclick="selectAnswer(${qIdx},${oIdx})" class="flex items-center gap-3 p-3 rounded-xl border cursor-pointer ${q.userAnswer === oIdx ? "bg-indigo-50 border-indigo-500 font-semibold" : "border-slate-200 hover:bg-slate-50"}"><span class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold ${q.userAnswer === oIdx ? "bg-indigo-600 text-white" : "bg-slate-100"}">${letters[oIdx]}</span><span class="text-xs sm:text-sm">${escapeHTML(opt)}</span></label>`).join("")}</div>
+                </div>
+            `).join("");
+            document.getElementById("omr-grid").innerHTML = currentExamState.questions.map((q, i) => `<button type="button" onclick="document.getElementById('q-card-${i}')?.scrollIntoView({behavior:'smooth',block:'center'})" class="py-2 rounded-lg text-xs font-bold border ${q.userAnswer !== null ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50"}">${q.index}</button>`).join("");
+            document.getElementById("answered-progress").textContent = `${currentExamState.questions.filter(q => q.userAnswer !== null).length}/${currentExamState.questions.length}`;
+        }
+
+        window.selectAnswer = (qIdx, oIdx) => { currentExamState.questions[qIdx].userAnswer = oIdx; renderExamQuestions(); };
+        window.openConfirmSubmitModal = () => {
+            document.getElementById("confirm-submit-msg").textContent = `Em đã làm ${currentExamState.questions.filter(q => q.userAnswer !== null).length}/${currentExamState.questions.length} câu. Xác nhận nộp bài?`;
+            document.getElementById("modal-confirm-submit").classList.remove("hidden");
+        };
+        window.closeConfirmSubmitModal = () => document.getElementById("modal-confirm-submit").classList.add("hidden");
+
+        function getClassification(s) { return s >= 8 ? "Giỏi" : s >= 6.5 ? "Khá" : s >= 5 ? "Đạt" : "Chưa đạt"; }
+
+        window.finishAndGradeExam = async () => {
+            closeConfirmSubmitModal(); clearInterval(examTimerInterval);
+            const totalQuestions = currentExamState.questions.length;
+            const correctCount = currentExamState.questions.filter(q => q.userAnswer === q.correctIndex).length;
+            const score = Number((correctCount * 0.2).toFixed(1));
+            const record = { ...currentExamState, submittedAt: new Date().toLocaleString("vi-VN"), totalQuestions, correctCount, wrongCount: totalQuestions - correctCount, score, classification: getClassification(score) };
+            const records = getExamRecords(); records.unshift(record); saveExamRecordsLocal(records);
+            currentViewingRecordId = record.id;
+            const ok = await saveRecordToFirestore(record);
+            document.getElementById("save-destination-note").textContent = ok ? "Đã lưu trực tiếp lên Firestore (giangnam146_submissions)." : "Đã lưu tạm trên máy, sẽ tự đồng bộ lên Firestore khi có mạng.";
+            document.getElementById("student-exam-view").classList.add("hidden");
+            document.getElementById("student-result-view").classList.remove("hidden");
+            const html = buildOfficialSheetHTML(record);
+            document.getElementById("result-sheet-wrapper").innerHTML = html;
+            document.getElementById("print-area").innerHTML = html;
+            renderResultSyncQR(record);
+        };
+
+        window.resetToLogin = () => { document.getElementById("student-exam-view").classList.add("hidden"); document.getElementById("student-result-view").classList.add("hidden"); document.getElementById("student-login-view").classList.remove("hidden"); document.getElementById("stu-name").value = ""; };
+
+        function buildCompactSyncToken(r) {
+            const L = ["A", "B", "C", "D"];
+            const ans = (r.questions || []).map(q => q.userAnswer !== null ? L[q.userAnswer] : "-").join("");
+            return ["HDTN_SS", r.id, r.examCode, encodeURIComponent(r.studentName || ""), r.grade, r.studentClass, r.semester, r.correctCount, r.totalQuestions, r.score, encodeURIComponent(r.submittedAt || ""), ans].join("|");
+        }
+        function parseCompactSyncToken(token) {
+            const p = String(token || "").trim().split("|");
+            if (p[0] !== "HDTN_SS" || p.length < 11) return null;
+            const [, id, examCode, encName, grade, studentClass, semester, cStr, tStr, sStr, encTime, ans = ""] = p;
+            const L = ["A", "B", "C", "D"]; const score = Number(sStr) || 0; const totalQuestions = Number(tStr) || 50; const correctCount = Number(cStr) || 0;
+            return { id, examCode: Number(examCode) || examCode, studentName: decodeURIComponent(encName || ""), grade, studentClass, semester, semesterLabel: SEMESTER_LABELS[semester] || semester, submittedAt: decodeURIComponent(encTime || ""), totalQuestions, correctCount, wrongCount: Math.max(0, totalQuestions - correctCount), score, classification: getClassification(score), questions: ans.split("").map((ch, i) => ({ index: i + 1, question: `Câu ${i + 1}`, options: ["A", "B", "C", "D"], correctIndex: 0, userAnswer: L.indexOf(ch) >= 0 ? L.indexOf(ch) : null })) };
+        }
+        function renderResultSyncQR(r) { const c = document.getElementById("result-sync-qr"); if (!c || !window.QRCode) return; c.innerHTML = ""; new QRCode(c, { text: buildCompactSyncToken(r), width: 110, height: 110 }); }
+        window.copyResultSyncToken = () => { const r = getExamRecords().find(x => x.id === currentViewingRecordId) || getExamRecords()[0]; if (r) { navigator.clipboard.writeText(buildCompactSyncToken(r)); showToast("Đã sao chép mã!"); } };
+        window.openCollectRecordsModal = () => document.getElementById("modal-collect-records").classList.remove("hidden");
+        window.closeCollectRecordsModal = () => document.getElementById("modal-collect-records").classList.add("hidden");
+        window.importFromSyncTokens = async () => {
+            const lines = (document.getElementById("collect-token-input").value || "").split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            const records = getExamRecords(); let added = 0;
+            for (const l of lines) { const rec = parseCompactSyncToken(l); if (rec && !records.some(x => x.id === rec.id)) { records.unshift(rec); await saveRecordToFirestore(rec); added++; } }
+            saveExamRecordsLocal(records); closeCollectRecordsModal(); renderTeacherDashboard(); showToast(`Đã gom ${added} phiếu!`);
+        };
+
+        function buildOfficialSheetHTML(r) {
+            const L = ["A", "B", "C", "D"];
+            return `<div class="bg-white border shadow-md rounded-xl p-6 max-w-[210mm] w-full font-serif-vn space-y-3"><div class="border-b-2 border-slate-800 pb-2 flex justify-between"><div><p class="text-xs font-bold">SỞ GD-ĐT QUẢNG TRỊ</p><p class="text-sm font-bold">TT GDNN-GDTX GIO LINH</p></div><div class="text-right text-xs"><p>Mã đề: <strong>${r.examCode}</strong></p><p>${escapeHTML(r.submittedAt)}</p></div></div><h2 class="text-center text-lg font-bold uppercase">PHIẾU CHẤM ĐIỂM — ${SUBJECT_NAME}</h2><div class="grid grid-cols-2 gap-2 text-sm bg-slate-50 p-3 rounded border"><p>Họ tên: <strong>${escapeHTML(r.studentName)}</strong></p><p>Lớp: <strong>${escapeHTML(r.studentClass)}</strong></p><p>Đúng: <strong>${r.correctCount}/${r.totalQuestions}</strong></p><p>Xếp loại: <strong>${escapeHTML(r.classification)}</strong></p></div><div class="flex justify-between border-2 border-slate-800 rounded px-4 py-2 font-bold"><span>TỔNG ĐIỂM:</span><span class="text-xl text-rose-700">${Number(r.score).toFixed(1)} / 10,0</span></div><div class="grid grid-cols-5 gap-1">${(r.questions || []).map(q => `<div class="border px-2 py-1 text-[11px] flex justify-between ${q.userAnswer === q.correctIndex ? "bg-emerald-50" : "bg-rose-50"}"><span>C${q.index}</span><span>${q.userAnswer !== null ? L[q.userAnswer] : "-"}/${L[q.correctIndex]}</span></div>`).join("")}</div><div class="text-right pt-3 text-sm"><p class="font-bold">GV: ${TEACHER_NAME}</p></div></div>`;
+        }
+
+        window.downloadSingleRecordJSON = () => { const r = getExamRecords().find(x => x.id === currentViewingRecordId) || getExamRecords()[0]; if (r) downloadJSON({ format: "ss", project: PROJECT_KEY, record: r }, `ss_${r.studentClass}_${r.examCode}.json`); };
+
+        function renderTeacherDashboard() {
+            const records = getExamRecords(); const bank = getQuestionBank();
+            let totalQ = 0; Object.values(bank).forEach(a => { if (Array.isArray(a)) totalQ += a.length; });
+            document.getElementById("stat-total-exams").textContent = records.length;
+            document.getElementById("stat-total-questions").textContent = `${totalQ} Câu`;
+            if (records.length) {
+                document.getElementById("stat-avg-score").textContent = (records.reduce((s, r) => s + Number(r.score || 0), 0) / records.length).toFixed(1);
+                document.getElementById("stat-pass-rate").textContent = `${Math.round((records.filter(r => Number(r.score || 0) >= 5).length / records.length) * 100)}%`;
+            }
+            renderRecordsTable();
+        }
+
+        window.renderRecordsTable = () => {
+            const kw = (document.getElementById("filter-search").value || "").toLowerCase();
+            const gr = document.getElementById("filter-grade").value; const sm = document.getElementById("filter-semester").value;
+            const list = getExamRecords().filter(r => (!kw || (r.studentName || "").toLowerCase().includes(kw) || String(r.examCode).includes(kw)) && (!gr || String(r.grade) === gr) && (!sm || r.semester === sm));
+            const tbody = document.getElementById("records-table-body");
+            if (!list.length) { tbody.innerHTML = `<tr><td colspan="10" class="py-6 text-center text-slate-400">Chưa có phiếu chấm.</td></tr>`; return; }
+            tbody.innerHTML = list.map((r, i) => `<tr><td class="py-2.5 px-3">${i + 1}</td><td class="py-2.5 px-3 font-mono font-bold text-indigo-700">${r.examCode}</td><td class="py-2.5 px-3 font-semibold">${escapeHTML(r.studentName)}</td><td class="py-2.5 px-3">${escapeHTML(r.studentClass)}</td><td class="py-2.5 px-3">${escapeHTML(r.semesterLabel)}</td><td class="py-2.5 px-3 text-xs">${escapeHTML(r.submittedAt)}</td><td class="py-2.5 px-3 font-semibold text-emerald-700">${r.correctCount}/${r.totalQuestions}</td><td class="py-2.5 px-3 font-extrabold text-rose-700">${Number(r.score).toFixed(1)}</td><td class="py-2.5 px-3">${escapeHTML(r.classification)}</td><td class="py-2.5 px-3 text-right space-x-1"><button onclick="viewRecordDetail('${r.id}')" class="px-2.5 py-1 rounded bg-indigo-600 text-white text-xs font-bold">Xem</button><button onclick="deleteRecord('${r.id}')" class="px-2.5 py-1 rounded bg-rose-50 text-rose-600 text-xs font-bold"><i class="fa-solid fa-trash"></i></button></td></tr>`).join("");
+        };
+
+        window.viewRecordDetail = (id) => { const r = getExamRecords().find(x => x.id === id); if (!r) return; currentViewingRecordId = id; const h = buildOfficialSheetHTML(r); document.getElementById("modal-record-content").innerHTML = h; document.getElementById("print-area").innerHTML = h; document.getElementById("modal-view-record").classList.remove("hidden"); };
+        window.closeViewRecordModal = () => document.getElementById("modal-view-record").classList.add("hidden");
+        window.deleteRecord = async (id) => { saveExamRecordsLocal(getExamRecords().filter(r => r.id !== id)); if (db) { try { await deleteDoc(doc(db, ...SUBMISSIONS_PATH, String(id))); } catch {} } renderTeacherDashboard(); showToast("Đã xóa!"); };
+        window.exportAllJSON = () => downloadJSON(getExamRecords(), `HoSo_HDTN_${PROJECT_KEY}.json`);
+        window.exportCSV = () => { const rows = getExamRecords().map((r, i) => [i + 1, r.examCode, `"${r.studentName}"`, r.studentClass, `"${r.semesterLabel}"`, `${r.correctCount}/${r.totalQuestions}`, r.score, `"${r.classification}"`]); const blob = new Blob(["\uFEFFSTT,MaDe,HoTen,Lop,KyThi,Dung,Diem,XepLoai\n" + rows.map(r => r.join(",")).join("\n")], { type: "text/csv;charset=utf-8;" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "BangDiem_HDTN.csv"; a.click(); };
+
+        window.renderBankManager = () => {
+            const key = `${document.getElementById("bank-grade").value}_${document.getElementById("bank-semester").value}`;
+            const list = getQuestionBank()[key] || [];
+            document.getElementById("bank-current-count").textContent = `${list.length} / ${MAX_BANK_QUESTIONS} câu`;
+            const L = ["A", "B", "C", "D"];
+            document.getElementById("bank-questions-list").innerHTML = list.map((q, idx) => `<div class="bg-white border rounded-xl p-3 text-xs space-y-1.5"><div class="flex justify-between"><p class="font-bold">Câu ${idx + 1}: ${escapeHTML(q.question)}</p><button onclick="deleteBankQuestion(${idx})" class="text-rose-500"><i class="fa-solid fa-trash"></i></button></div><div class="grid grid-cols-2 gap-1">${q.options.map((o, i) => `<div class="px-2 py-1 rounded ${i === q.correctIndex ? "bg-emerald-50 font-bold" : "bg-slate-50"}">${L[i]}. ${escapeHTML(o)}</div>`).join("")}</div></div>`).join("");
+        };
+
+        window.addSingleQuestion = async () => {
+            const qText = document.getElementById("new-q-text").value.trim();
+            const opts = ["new-q-a", "new-q-b", "new-q-c", "new-q-d"].map(id => document.getElementById(id).value.trim());
+            const ans = Number(document.getElementById("new-q-ans").value);
+            if (!qText || opts.some(o => !o)) { showToast("Nhập đủ câu hỏi và 4 đáp án!"); return; }
+            const key = `${document.getElementById("bank-grade").value}_${document.getElementById("bank-semester").value}`;
+            const bank = getQuestionBank(); bank[key] = bank[key] || []; bank[key].push({ question: qText, options: opts, correctIndex: ans });
+            await saveBank(bank); ["new-q-text", "new-q-a", "new-q-b", "new-q-c", "new-q-d"].forEach(id => document.getElementById(id).value = ""); renderBankManager(); renderTeacherDashboard();
+        };
+
+        function extractBulkQuestions(raw) {
+            const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean); const res = []; let cur = null;
+            for (const line of lines) {
+                const m = line.match(/^(\*)?([A-Da-d])[\.\:\)]\s*(.+)$/);
+                if (m && cur) { const idx = "ABCD".indexOf(m[2].toUpperCase()); cur.options[idx] = m[3].trim(); if (m[1]) cur.correctIndex = idx; }
+                else { if (cur && cur.options.every(Boolean)) res.push(cur); cur = { question: line.replace(/^(?:Câu\s*\d+[\.\:\)]\s*)/i, ""), options: ["", "", "", ""], correctIndex: 0 }; }
+            }
+            if (cur && cur.options.every(Boolean)) res.push(cur); return res;
+        }
+        window.previewBulkCount = () => { document.getElementById("bulk-preview-count").textContent = `${extractBulkQuestions(document.getElementById("bulk-q-input").value || "").length} câu`; };
+        window.insertBulkSample = () => { document.getElementById("bulk-q-input").value = "Câu 1: Mục tiêu HĐTN?\nA. Học thuộc\n*B. Hình thành năng lực\nC. Thi đua\nD. Giảm giờ"; previewBulkCount(); };
+        window.parseBulkQuestions = async () => {
+            const items = extractBulkQuestions(document.getElementById("bulk-q-input").value || "");
+            if (!items.length) { showToast("Không nhận diện được câu hỏi!"); return; }
+            const key = `${document.getElementById("bank-grade").value}_${document.getElementById("bank-semester").value}`;
+            const bank = getQuestionBank(); bank[key] = (bank[key] || []).concat(items).slice(0, MAX_BANK_QUESTIONS);
+            await saveBank(bank); document.getElementById("bulk-q-input").value = ""; previewBulkCount(); renderBankManager(); renderTeacherDashboard(); showToast(`Đã nạp ${items.length} câu!`);
+        };
+        window.deleteBankQuestion = async (idx) => { const key = `${document.getElementById("bank-grade").value}_${document.getElementById("bank-semester").value}`; const bank = getQuestionBank(); bank[key]?.splice(idx, 1); await saveBank(bank); renderBankManager(); renderTeacherDashboard(); };
+        window.clearCurrentBank = async () => { const key = `${document.getElementById("bank-grade").value}_${document.getElementById("bank-semester").value}`; const bank = getQuestionBank(); bank[key] = []; await saveBank(bank); renderBankManager(); renderTeacherDashboard(); };
+        window.exportQuestionBankJSON = () => downloadJSON(getQuestionBank(), `NganHang_HDTN_${PROJECT_KEY}.json`);
+
+        window.generateFourSpecialtyExams = () => {
+            const grade = document.getElementById("exp4-grade")?.value || "12"; const sem = document.getElementById("exp4-semester")?.value || "CK1";
+            const pool = getQuestionBank()[`${grade}_${sem}`] || [];
+            const codes = (document.getElementById("exp4-codes")?.value || "101,102,103,104").split(",").map(s => s.trim()).filter(Boolean);
+            const cnt = Math.min(Number(document.getElementById("exp4-qcount")?.value || 50), pool.length);
+            generatedFourExams = [0, 1, 2, 3].map(i => ({ code: codes[i] || String(101 + i), grade, semester: sem, semesterLabel: SEMESTER_LABELS[sem], questions: shuffleArray(pool).slice(0, cnt).map((q, idx) => { const opts = shuffleArray(q.options.map((text, oIdx) => ({ text, isCorrect: oIdx === q.correctIndex }))); return { index: idx + 1, question: q.question, options: opts.map(o => o.text), correctIndex: opts.findIndex(o => o.isCorrect) }; }) }));
+            document.getElementById("exp4-preview-grid").innerHTML = generatedFourExams.map(ex => `<div class="bg-white border rounded-2xl p-4"><span class="px-3 py-1 rounded bg-indigo-600 text-white text-xs font-bold">MÃ ĐỀ ${ex.code}</span><span class="text-xs font-bold ml-2">${ex.questions.length} câu</span></div>`).join("");
+        };
+
+        window.exportFourExamsWordAllInOne = () => {
+            if (!generatedFourExams.length) { showToast("Chưa có đề!"); return; }
+            const L = ["A", "B", "C", "D"];
+            const body = generatedFourExams.map(ex => `<h3>MÃ ĐỀ ${ex.code} — Khối ${ex.grade} (${ex.semesterLabel})</h3>${ex.questions.map(q => `<p><b>Câu ${q.index}:</b> ${escapeHTML(q.question)}<br>A. ${escapeHTML(q.options[0])} &nbsp; B. ${escapeHTML(q.options[1])} &nbsp; C. ${escapeHTML(q.options[2])} &nbsp; D. ${escapeHTML(q.options[3])}</p>`).join("")}<p><b>Đáp án:</b> ${ex.questions.map(q => `${q.index}:${L[q.correctIndex]}`).join(", ")}</p><hr>`).join("");
+            const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff", `<html><meta charset="utf-8"><body style="font-family:'Times New Roman'">${body}</body></html>`], { type: "application/msword" })); a.download = "Bo_4_De_HDTN.doc"; a.click();
+        };
+
+        window.updateTunnelQR = () => {
+            const base = (document.getElementById("tunnel-public-url")?.value || window.location.origin || `https://${PROJECT_KEY}.web.app`).replace(/\/$/, "");
+            const params = new URLSearchParams();
+            const g = document.getElementById("qr-preset-grade")?.value; const s = document.getElementById("qr-preset-sem")?.value;
+            if (g) params.set("grade", g); if (s) params.set("sem", s);
+            const finalUrl = params.toString() ? `${base}/?${params}` : `${base}/`;
+            document.getElementById("qr-final-url-display").textContent = finalUrl;
+            const c = document.getElementById("student-qr-container");
+            if (c && window.QRCode) { c.innerHTML = ""; new QRCode(c, { text: finalUrl, width: 170, height: 170 }); }
+            localStorage.setItem(STORAGE_KEY_TUNNEL, JSON.stringify({ tunnelUrl: base, grade: g, sem: s }));
+        };
+        window.openFullScreenQRModal = () => { const url = document.getElementById("qr-final-url-display").textContent; document.getElementById("fullscreen-qr-url").textContent = url; const c = document.getElementById("fullscreen-qr-container"); c.innerHTML = ""; new QRCode(c, { text: url, width: 250, height: 250 }); document.getElementById("modal-fullscreen-qr").classList.remove("hidden"); };
+        window.closeFullScreenQRModal = () => document.getElementById("modal-fullscreen-qr").classList.add("hidden");
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            updateClassOptions(); updateOfflineQueueBanner();
+            try { const t = JSON.parse(localStorage.getItem(STORAGE_KEY_TUNNEL) || "{}"); document.getElementById("tunnel-public-url").value = t.tunnelUrl || (window.location.origin.startsWith("http") ? window.location.origin : `https://${PROJECT_KEY}.web.app`); } catch {}
+            updateTunnelQR(); await initFirestore();
+            window.addEventListener("online", () => window.syncPendingOfflineRecords(false));
+        });
+    </script>
+</body>
+</html>
