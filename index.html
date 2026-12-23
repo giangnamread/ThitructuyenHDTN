@@ -374,8 +374,13 @@
                         <input id="word-qcount" type="number" value="50" min="1" max="50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-600 mb-1">4 Mã đề (cách dấu phẩy)</label>
-                        <input id="word-codes" type="text" value="101, 102, 103, 104" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+                        <label class="block text-xs font-bold text-slate-600 mb-1">4 Mã đề (tự sinh 1000–9999)</label>
+                        <div class="flex gap-1.5">
+                            <input id="word-codes" type="text" value="" placeholder="Tự sinh 1000-9999" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold font-mono" />
+                            <button type="button" onclick="regenerateWordExamCodes()" class="px-2.5 py-2 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-900 text-xs font-bold shrink-0" title="Sinh lại 4 mã đề mới">
+                                Đổi mã
+                            </button>
+                        </div>
                     </div>
                 </div>
                 <button onclick="exportFourWordExams()" class="px-5 py-3 rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-extrabold text-sm shadow">
@@ -948,6 +953,33 @@
             return copy;
         }
 
+        function generateExamCode1000to9999(usedSet = null) {
+            let code = "";
+            let guard = 0;
+            do {
+                code = String(Math.floor(Math.random() * 9000) + 1000);
+                guard++;
+            } while (usedSet && usedSet.has(code) && guard < 200);
+            if (usedSet) usedSet.add(code);
+            return code;
+        }
+
+        function generateUniqueExamCodes(count = 4) {
+            const used = new Set();
+            const codes = [];
+            for (let i = 0; i < count; i++) {
+                codes.push(generateExamCode1000to9999(used));
+            }
+            return codes;
+        }
+
+        function regenerateWordExamCodes() {
+            const inp = document.getElementById("word-codes");
+            if (!inp) return;
+            inp.value = generateUniqueExamCodes(4).join(", ");
+            showToast("Đã tự sinh 4 mã đề mới (1000–9999)!");
+        }
+
         function getDefaultFallbackQuestions() {
             return [
                 {
@@ -1030,7 +1062,7 @@
                 grade,
                 studentClass,
                 semester,
-                examCode: String(Math.floor(Math.random() * 899 + 100)),
+                examCode: generateExamCode1000to9999(),
                 questions: selected,
                 userAnswers: new Array(selected.length).fill(-1),
                 secondsLeft: 45 * 60,
@@ -1555,8 +1587,21 @@
             const grade = document.getElementById("word-grade").value;
             const sem = document.getElementById("word-semester").value;
             const count = Math.min(50, Math.max(1, Number(document.getElementById("word-qcount").value) || 50));
-            const codes = (document.getElementById("word-codes").value || "101, 102, 103, 104")
+            const rawCodes = (document.getElementById("word-codes").value || "")
                 .split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
+            const usedCodes = new Set();
+            const codes = [];
+            for (let i = 0; i < 4; i++) {
+                const candidate = rawCodes[i];
+                if (candidate && /^\d{4}$/.test(candidate) && Number(candidate) >= 1000 && !usedCodes.has(candidate)) {
+                    usedCodes.add(candidate);
+                    codes.push(candidate);
+                } else {
+                    codes.push(generateExamCode1000to9999(usedCodes));
+                }
+            }
+            const codesInput = document.getElementById("word-codes");
+            if (codesInput) codesInput.value = codes.join(", ");
 
             const pool = getBank()[`${grade}_${sem}`] || getDefaultFallbackQuestions();
             const labels = ["A", "B", "C", "D"];
@@ -1646,6 +1691,7 @@
         window.addEventListener("DOMContentLoaded", () => {
             updateClassOptions();
             updateOfflineQueueBanner();
+            regenerateWordExamCodes();
             const cloudInp = document.getElementById("cloud-endpoint-input");
             if (cloudInp) cloudInp.value = getCloudBaseUrl();
             const badge = document.getElementById("server-status-badge");
