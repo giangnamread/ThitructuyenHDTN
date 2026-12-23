@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cảnh Báo Gian Lận Hội Đồng Thi - giangnam146-8081e</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes alarmPulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.85); }
+            50% { box-shadow: 0 0 0 14px rgba(220, 38, 38, 0); }
+        }
+        .alarm-ring { animation: alarmPulse 1.1s infinite; }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col">
+    <header class="bg-red-950 border-b border-red-700/60 px-4 py-4">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <div class="text-xs uppercase tracking-widest text-red-300 font-bold">
+                    Sở GD-ĐT Quảng Trị • Trung Tâm GDNN-GDTX Gio Linh • GV: Nguyễn Giang Nam
+                </div>
+                <h1 class="text-xl sm:text-2xl font-black text-white">
+                    🚨 TRUNG TÂM CẢNH BÁO GIAN LẬN TRỰC TUYẾN (ĐỒNG BỘ MỌI MÁY)
+                </h1>
+                <div class="text-xs text-red-200 mt-1 flex flex-wrap items-center gap-2">
+                    <span id="stream-status" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-200 font-bold">
+                        Đang kết nối luồng trực tiếp giangnam146-8081e...
+                    </span>
+                    <span id="alert-count-badge" class="px-2.5 py-0.5 rounded-full bg-red-600 text-white font-bold">
+                        0 cảnh báo
+                    </span>
+                </div>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <button onclick="unlockAndTestAlarm()" class="px-3.5 py-2 rounded-xl bg-yellow-400 text-slate-950 font-extrabold text-xs hover:bg-yellow-300">
+                    Bật Loa & Thử Còi
+                </button>
+                <button onclick="downloadAlertsJson()" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">
+                    Tải Tệp Cảnh Báo (.json)
+                </button>
+                <button onclick="downloadAlertsCsv()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">
+                    Xuất Báo Cáo (.csv)
+                </button>
+                <button onclick="clearCloudAlerts()" class="px-3.5 py-2 rounded-xl bg-slate-800 text-red-200 border border-red-500/40 font-bold text-xs hover:bg-red-900">
+                    Xóa Cảnh Báo Trên Mây
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 space-y-5">
+        <!-- CẤU HÌNH ĐÁM MÂY -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col md:flex-row gap-3 items-stretch md:items-center">
+            <div class="text-xs font-bold text-slate-300 shrink-0">Firebase RTDB URL:</div>
+            <input id="db-url-input" type="url" value="https://giangnam146-8081e-default-rtdb.asia-southeast1.firebasedatabase.app"
+                class="flex-1 px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-mono text-emerald-300" />
+            <label class="flex items-center gap-2 text-xs font-bold text-amber-300 cursor-pointer shrink-0">
+                <input id="auto-save-file-toggle" type="checkbox" class="rounded" />
+                Tự tải tệp JSON khi có vi phạm mới
+            </label>
+            <button onclick="restartStream()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold shrink-0">
+                Kết Nối Lại
+            </button>
+        </section>
+
+        <!-- BANNER VI PHẠM MỚI NHẤT -->
+        <section id="latest-alert-banner" class="hidden bg-red-600 text-white rounded-3xl p-5 border-2 border-red-300 alarm-ring">
+            <div class="text-xs uppercase font-extrabold tracking-wider text-red-100">Vi phạm mới nhất — Bài thi đã bị hủy 0.0 điểm</div>
+            <div id="latest-alert-title" class="text-xl sm:text-2xl font-black mt-1">---</div>
+            <div id="latest-alert-sub" class="text-sm text-red-100 mt-1">---</div>
+        </section>
+
+        <!-- BẢNG DANH SÁCH CẢNH BÁO TỪ MỌI MÁY -->
+        <section class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden">
+            <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+                <h2 class="font-extrabold text-sm sm:text-base">Nhật Ký Cảnh Báo Gian Lận (Mọi Máy Đều Thấy Cùng Lúc)</h2>
+                <button onclick="fetchAllAlerts(false)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold">
+                    Làm Mới Ngay
+                </button>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs sm:text-sm">
+                    <thead class="bg-slate-950 text-slate-400 uppercase text-xs">
+                        <tr>
+                            <th class="p-3">Thí sinh</th>
+                            <th class="p-3">Lớp</th>
+                            <th class="p-3">Mã đề</th>
+                            <th class="p-3">Lý do hủy bài</th>
+                            <th class="p-3">Thời gian</th>
+                            <th class="p-3 text-right">Hành động</th>
+                        </tr>
+                    </thead>
+                    <tbody id="alerts-tbody" class="divide-y divide-slate-800"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        const DEFAULT_DB = "https://giangnam146-8081e-default-rtdb.asia-southeast1.firebasedatabase.app";
+        let eventSource = null;
+        let knownIds = new Set();
+        let initializedOnce = false;
+        let alertsCache = [];
+        let audioUnlocked = false;
+
+        function getDbUrl() {
+            return (document.getElementById("db-url-input")?.value || DEFAULT_DB).trim().replace(/\/+$/, "");
+        }
+
+        function unlockAndTestAlarm() {
+            audioUnlocked = true;
+            playAlarm();
+        }
+
+        function playAlarm() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(920, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(420, ctx.currentTime + 0.65);
+                gain.gain.setValueAtTime(0.35, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.7);
+            } catch (e) {}
+        }
+
+        function normalizeAlerts(rawObj) {
+            if (!rawObj || typeof rawObj !== "object") return [];
+            return Object.entries(rawObj)
+                .map(([k, v]) => ({ id: (v && v.id) || k, ...(v || {}) }))
+                .filter(a => a.studentName || a.reason)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        }
+
+        function renderAlerts(list, newItems = []) {
+            alertsCache = list;
+            document.getElementById("alert-count-badge").textContent = `${list.length} cảnh báo`;
+
+            const banner = document.getElementById("latest-alert-banner");
+            if (list.length > 0) {
+                const top = list[0];
+                banner.classList.remove("hidden");
+                document.getElementById("latest-alert-title").textContent =
+                    `${top.studentName || "Thí sinh"} — Lớp ${top.studentClass || "?"} (Mã đề ${top.examCode || "---"})`;
+                document.getElementById("latest-alert-sub").textContent =
+                    `Lý do: ${top.reason || "Rời giao diện thi"} • Lúc ${top.time || ""}`;
+            } else {
+                banner.classList.add("hidden");
+            }
+
+            const tbody = document.getElementById("alerts-tbody");
+            if (!list.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Chưa có cảnh báo gian lận nào trên giangnam146-8081e.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = list.map(a => `
+                <tr class="hover:bg-slate-800/60">
+                    <td class="p-3 font-extrabold text-red-300">${a.studentName || "---"}</td>
+                    <td class="p-3 font-bold">${a.studentClass || "---"}</td>
+                    <td class="p-3 font-mono">${a.examCode || "---"}</td>
+                    <td class="p-3 text-amber-200 font-semibold">${a.reason || "---"}</td>
+                    <td class="p-3 text-xs text-slate-400 font-mono">${a.time || ""}</td>
+                    <td class="p-3 text-right">
+                        <button onclick="deleteSingleAlert('${a.id}')" class="px-2.5 py-1 rounded-lg bg-red-900/70 text-red-200 text-xs font-bold hover:bg-red-700">
+                            Xóa
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+
+            if (initializedOnce && newItems.length > 0) {
+                playAlarm();
+                if (document.getElementById("auto-save-file-toggle")?.checked) {
+                    downloadAlertsJson();
+                }
+            }
+        }
+
+        async function fetchAllAlerts(detectNew = true) {
+            const url = `${getDbUrl()}/hdtn_alerts.json`;
+            try {
+                const res = await fetch(url, { cache: "no-store" });
+                if (!res.ok) throw new Error("HTTP " + res.status);
+                const data = await res.json();
+                const list = normalizeAlerts(data);
+                const newItems = [];
+                if (detectNew && initializedOnce) {
+                    for (const item of list) {
+                        if (!knownIds.has(item.id)) newItems.push(item);
+                    }
+                }
+                knownIds = new Set(list.map(x => x.id));
+                initializedOnce = true;
+                renderAlerts(list, newItems);
+                document.getElementById("stream-status").textContent = "Đang đồng bộ trực tiếp giangnam146-8081e (Mọi máy)";
+            } catch (e) {
+                document.getElementById("stream-status").textContent = "Lỗi kết nối giangnam146-8081e (kiểm tra Rules RTDB)";
+            }
+        }
+
+        function startSSEStream() {
+            if (eventSource) {
+                try { eventSource.close(); } catch (e) {}
+                eventSource = null;
+            }
+            const streamUrl = `${getDbUrl()}/hdtn_alerts.json`;
+            try {
+                eventSource = new EventSource(streamUrl);
+                eventSource.addEventListener("put", () => fetchAllAlerts(true));
+                eventSource.addEventListener("patch", () => fetchAllAlerts(true));
+                eventSource.onerror = () => {
+                    // Fallback polling vẫn chạy mỗi 3 giây
+                };
+            } catch (e) {}
+        }
+
+        function restartStream() {
+            initializedOnce = false;
+            knownIds.clear();
+            fetchAllAlerts(false);
+            startSSEStream();
+        }
+
+        async function deleteSingleAlert(id) {
+            const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, "_");
+            await fetch(`${getDbUrl()}/hdtn_alerts/${safeId}.json`, { method: "DELETE" }).catch(() => {});
+            fetchAllAlerts(false);
+        }
+
+        async function clearCloudAlerts() {
+            if (!confirm("Xóa toàn bộ cảnh báo gian lận trên đám mây giangnam146-8081e?")) return;
+            await fetch(`${getDbUrl()}/hdtn_alerts.json`, { method: "DELETE" }).catch(() => {});
+            knownIds.clear();
+            fetchAllAlerts(false);
+        }
+
+        function downloadAlertsJson() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                cloud: "giangnam146-8081e",
+                school: "Sở GD-ĐT Quảng Trị - Trung Tâm GDNN-GDTX Gio Linh",
+                teacher: "Nguyễn Giang Nam",
+                total: alertsCache.length,
+                alerts: alertsCache
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_giangnam146-8081e_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+        }
+
+        function downloadAlertsCsv() {
+            const rows = [["Ho Ten", "Lop", "Ma De", "Ky Thi", "Ly Do Huy Bai", "Thoi Gian"]];
+            alertsCache.forEach(a => {
+                rows.push([
+                    `"${(a.studentName || "").replace(/"/g, '""')}"`,
+                    a.studentClass || "",
+                    a.examCode || "",
+                    a.semester || "",
+                    `"${(a.reason || "").replace(/"/g, '""')}"`,
+                    `"${a.time || ""}"`
+                ]);
+            });
+            const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_giangnam146-8081e_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            fetchAllAlerts(false);
+            startSSEStream();
+            setInterval(() => fetchAllAlerts(true), 3000);
+        });
+    </script>
+</body>
+</html>

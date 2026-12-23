@@ -30,7 +30,11 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(event.request.url);
   // Không cache API nội bộ hoặc dữ liệu thời gian thực Firebase giangnam146-8081e
-  if (url.pathname.startsWith('/api/') || url.hostname.endsWith('firebaseio.com')) {
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.hostname.endsWith('firebaseio.com') ||
+    url.hostname.endsWith('firebasedatabase.app')
+  ) {
     return;
   }
 
