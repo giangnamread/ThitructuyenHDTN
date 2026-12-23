@@ -221,9 +221,22 @@
                             Thử Chuông Báo
                         </button>
                         <button onclick="clearSupervisorAlerts()" class="px-3 py-1 rounded-lg bg-white text-red-700 font-bold text-xs hover:bg-red-50">
-                            Xóa Thông Báo Đã Xem
-                        </button>
-                    </div>
+                        Xóa Thông Báo Đã Xem
+                    </button>
+                    <button onclick="downloadSupervisorAlertsJson()" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">
+                        Tải Tệp Cảnh Báo (.json)
+                    </button>
+                    <button onclick="downloadSupervisorAlertsCsv()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">
+                        Xuất Báo Cáo (.csv)
+                    </button>
+                    <label class="flex items-center gap-1.5 text-xs font-bold bg-red-950/80 px-2.5 py-1 rounded-lg border border-red-300/40 cursor-pointer">
+                        <input id="auto-download-alerts-toggle" type="checkbox" class="rounded" />
+                        Tự lưu file về máy
+                    </label>
+                </div>
+            </div>
+            <div id="supervisor-alert-list" class="space-y-1.5 text-xs sm:text-sm"></div>
+        </div>
                 </div>
                 <div id="supervisor-alert-list" class="space-y-1.5 text-xs sm:text-sm"></div>
             </div>
@@ -427,6 +440,10 @@
         let examTimerInterval = null;
         let lastCompletedReceipt = null;
         let supervisorPollInterval = null;
+        let supervisorEventSource = null;
+        let supervisorAlertsCache = [];
+        let supervisorKnownIds = new Set();
+        let supervisorInitialized = false;
 
         function safeJsonParse(raw, fallback) {
             try {
@@ -805,7 +822,7 @@
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
                 try {
-                    const res = await fetch(`${cloudBase}/hdtn_alerts.json`, { signal: AbortSignal.timeout(3500) });
+                    const res = await fetch(`${cloudBase}/hdtn_alerts.json`, { cache: "no-store", signal: AbortSignal.timeout(3500) });
                     if (res.ok) {
                         const data = await res.json();
                         if (data && typeof data === "object") {
@@ -817,7 +834,7 @@
 
             if (isLocalServerCapable()) {
                 try {
-                    const resSrv = await fetch(`${getServerBaseUrl()}/api/alerts`, { signal: AbortSignal.timeout(2000) });
+                    const resSrv = await fetch(`${getServerBaseUrl()}/api/alerts`, { cache: "no-store", signal: AbortSignal.timeout(2000) });
                     if (resSrv.ok) {
                         const json = await resSrv.json();
                         if (json && Array.isArray(json.data)) {
@@ -828,17 +845,25 @@
             }
 
             const alerts = Array.from(alertMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            supervisorAlertsCache = alerts;
+
+            const newItems = supervisorInitialized ? alerts.filter(a => !supervisorKnownIds.has(a.id)) : [];
+            supervisorKnownIds = new Set(alerts.map(a => a.id));
+            supervisorInitialized = true;
+
             const box = document.getElementById("supervisor-alert-box");
             const listEl = document.getElementById("supervisor-alert-list");
             if (!box || !listEl) return;
 
             if (alerts.length > 0) {
-                if (window.__lastAlertCount !== undefined && alerts.length > window.__lastAlertCount) {
+                if (newItems.length > 0) {
                     playAlarmBeep();
+                    if (document.getElementById("auto-download-alerts-toggle")?.checked) {
+                        downloadSupervisorAlertsJson();
+                    }
                 }
-                window.__lastAlertCount = alerts.length;
                 box.classList.remove("hidden");
-                listEl.innerHTML = alerts.slice(0, 12).map(a => `
+                listEl.innerHTML = alerts.slice(0, 20).map(a => `
                     <div class="bg-red-950/75 px-3 py-2 rounded-xl border border-red-300/40 flex flex-wrap justify-between gap-2">
                         <span><strong>${a.studentName}</strong> (Lớp ${a.studentClass} • Đề ${a.examCode}): ${a.reason}</span>
                         <span class="text-yellow-200 font-mono text-xs">${a.time}</span>
@@ -849,9 +874,60 @@
             }
         }
 
+        function startSupervisorSSEStream() {
+            if (supervisorEventSource) {
+                try { supervisorEventSource.close(); } catch (e) {}
+                supervisorEventSource = null;
+            }
+            const cloudBase = getCloudBaseUrl();
+            if (!cloudBase) return;
+            try {
+                supervisorEventSource = new EventSource(`${cloudBase}/hdtn_alerts.json`);
+                supervisorEventSource.addEventListener("put", () => pollSupervisorAlerts());
+                supervisorEventSource.addEventListener("patch", () => pollSupervisorAlerts());
+            } catch (e) {}
+        }
+
+        function downloadSupervisorAlertsJson() {
+            const payload = {
+                exportedAt: new Date().toISOString(),
+                cloud: "giangnam146-8081e",
+                school: SCHOOL_NAME,
+                teacher: TEACHER_NAME,
+                total: supervisorAlertsCache.length,
+                alerts: supervisorAlertsCache
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_giangnam146-8081e_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+        }
+
+        function downloadSupervisorAlertsCsv() {
+            const rows = [["Ho Ten", "Lop", "Ma De", "Ky Thi", "Ly Do Huy Bai", "Thoi Gian"]];
+            supervisorAlertsCache.forEach(a => {
+                rows.push([
+                    `"${(a.studentName || "").replace(/"/g, '""')}"`,
+                    a.studentClass || "",
+                    a.examCode || "",
+                    a.semester || "",
+                    `"${(a.reason || "").replace(/"/g, '""')}"`,
+                    `"${a.time || ""}"`
+                ]);
+            });
+            const csv = "\uFEFF" + rows.map(r => r.join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_giangnam146-8081e_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        }
+
         async function clearSupervisorAlerts() {
             localStorage.removeItem(STORAGE_KEY_ALERTS);
-            window.__lastAlertCount = 0;
+            supervisorKnownIds.clear();
+            supervisorInitialized = false;
             document.getElementById("supervisor-alert-box")?.classList.add("hidden");
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
@@ -1136,13 +1212,18 @@
                 fetchRecordsFromCloudAndServer(false);
                 syncBankFromCloudAndServer(false);
                 pollSupervisorAlerts();
+                startSupervisorSSEStream();
                 clearInterval(supervisorPollInterval);
                 supervisorPollInterval = setInterval(() => {
                     pollSupervisorAlerts();
                     fetchRecordsFromCloudAndServer(false);
-                }, 5000);
+                }, 3000);
             } else {
                 clearInterval(supervisorPollInterval);
+                if (supervisorEventSource) {
+                    try { supervisorEventSource.close(); } catch (e) {}
+                    supervisorEventSource = null;
+                }
             }
         }
 
