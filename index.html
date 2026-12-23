@@ -100,7 +100,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Khối lớp *</label>
-                        <select id="stu-grade" onchange="updateClassOptions()" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                        <select id="stu-grade" onchange="updateClassOptions(); updateStudentAvailableBankInfo();" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
                             <option value="10">Khối 10</option>
                             <option value="11">Khối 11</option>
                             <option value="12">Khối 12</option>
@@ -112,7 +112,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Kỳ kiểm tra *</label>
-                        <select id="stu-semester" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
+                        <select id="stu-semester" onchange="updateStudentAvailableBankInfo()" class="w-full px-4 py-3 rounded-xl border border-slate-300 bg-white text-sm font-semibold">
                             <option value="GK1">Giữa Học Kì I</option>
                             <option value="CK1">Cuối Học Kì I</option>
                             <option value="GK2">Giữa Học Kì II</option>
@@ -120,15 +120,15 @@
                         </select>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Cấu trúc đề</label>
-                        <div class="px-4 py-3 rounded-xl bg-slate-100 border border-slate-200 text-sm font-bold text-slate-700">
-                            Tối đa 50 câu • 45 phút
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Ngân hàng đề hiện có</label>
+                        <div id="stu-bank-status" class="px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm font-bold text-blue-900">
+                            Đang tải ngân hàng đề...
                         </div>
                     </div>
                 </div>
 
                 <div class="pt-2 flex flex-col sm:flex-row gap-3">
-                    <button onclick="startStudentExam()" class="flex-1 py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
+                    <button id="start-exam-btn" onclick="startStudentExam()" class="flex-1 py-3.5 px-6 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm sm:text-base shadow-lg transition">
                         Bắt Đầu Làm Bài (Khóa Toàn Màn Hình)
                     </button>
                     <button onclick="syncBankFromCloudAndServer(true)" class="py-3.5 px-4 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-xs sm:text-sm transition">
@@ -216,27 +216,24 @@
                     <div class="font-extrabold text-sm sm:text-base flex items-center gap-2">
                         <span>🚨 CẢNH BÁO GIAN LẬN HỘI ĐỒNG THI (ĐÃ HỦY BÀI TỨC THÌ)</span>
                     </div>
-                    <div class="flex gap-2">
+                    <div class="flex flex-wrap gap-2">
                         <button onclick="playAlarmBeep()" class="px-3 py-1 rounded-lg bg-yellow-300 text-slate-950 font-bold text-xs hover:bg-yellow-200">
                             Thử Chuông Báo
                         </button>
                         <button onclick="clearSupervisorAlerts()" class="px-3 py-1 rounded-lg bg-white text-red-700 font-bold text-xs hover:bg-red-50">
-                        Xóa Thông Báo Đã Xem
-                    </button>
-                    <button onclick="downloadSupervisorAlertsJson()" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">
-                        Tải Tệp Cảnh Báo (.json)
-                    </button>
-                    <button onclick="downloadSupervisorAlertsCsv()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">
-                        Xuất Báo Cáo (.csv)
-                    </button>
-                    <label class="flex items-center gap-1.5 text-xs font-bold bg-red-950/80 px-2.5 py-1 rounded-lg border border-red-300/40 cursor-pointer">
-                        <input id="auto-download-alerts-toggle" type="checkbox" class="rounded" />
-                        Tự lưu file về máy
-                    </label>
-                </div>
-            </div>
-            <div id="supervisor-alert-list" class="space-y-1.5 text-xs sm:text-sm"></div>
-        </div>
+                            Xóa Thông Báo Đã Xem
+                        </button>
+                        <button onclick="downloadSupervisorAlertsJson()" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-bold text-xs hover:bg-blue-500">
+                            Tải Tệp Cảnh Báo (.json)
+                        </button>
+                        <button onclick="downloadSupervisorAlertsCsv()" class="px-3 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-500">
+                            Xuất Báo Cáo (.csv)
+                        </button>
+                        <label class="flex items-center gap-1.5 text-xs font-bold bg-red-950/80 px-2.5 py-1 rounded-lg border border-red-300/40 cursor-pointer">
+                            <input id="auto-download-alerts-toggle" type="checkbox" class="rounded" />
+                            Tự lưu file về máy
+                        </label>
+                    </div>
                 </div>
                 <div id="supervisor-alert-list" class="space-y-1.5 text-xs sm:text-sm"></div>
             </div>
@@ -262,7 +259,7 @@
                 <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                         <h3 class="font-extrabold text-slate-900 text-lg">Danh Sách Phiếu Chấm & Cảnh Báo Vi Phạm</h3>
-                        <p class="text-xs text-slate-500">Tự động cập nhật từ Đám mây <strong>giangnam146-8081e</strong> (tự quét cảnh báo gian lận mỗi 5 giây).</p>
+                        <p class="text-xs text-slate-500">Tự động cập nhật từ Đám mây <strong>giangnam146-8081e</strong> (tự quét cảnh báo gian lận mỗi 3 giây).</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="fetchRecordsFromCloudAndServer(true); pollSupervisorAlerts();" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700">
@@ -392,10 +389,10 @@
             <div id="ttab-qr" class="hidden bg-white rounded-2xl border border-slate-200 p-5 grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div class="space-y-4">
                     <div class="space-y-2.5 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200">
-                <h3 class="font-extrabold text-emerald-950 text-base">Lưu Trữ Đám Mây Firebase (giangnam146-8081e)</h3>
-                <p class="text-xs text-emerald-800">Hoạt động trực tiếp trên GitHub Pages & điện thoại 4G — không cần chạy DOS hay mở cổng 3080.</p>
-                <input id="cloud-endpoint-input" type="url" value="https://giangnam146-8081e-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-mono" />
-                <div class="flex flex-wrap gap-2">
+                        <h3 class="font-extrabold text-emerald-950 text-base">Lưu Trữ Đám Mây Firebase (giangnam146-8081e)</h3>
+                        <p class="text-xs text-emerald-800">Hoạt động trực tiếp trên GitHub Pages & điện thoại 4G — không cần chạy DOS hay mở cổng 3080.</p>
+                        <input id="cloud-endpoint-input" type="url" value="https://giangnam146-8081e-default-rtdb.asia-southeast1.firebasedatabase.app" class="w-full px-3.5 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-mono" />
+                        <div class="flex flex-wrap gap-2">
                             <button onclick="saveCloudConfig()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700">
                                 Lưu & Kiểm Tra Đám Mây
                             </button>
@@ -470,7 +467,11 @@
 
         function getCloudBaseUrl() {
             const saved = (localStorage.getItem(STORAGE_KEY_CLOUD_URL) || "").trim();
-            return (saved || DEFAULT_FIREBASE_URL).replace(/\/+$/, "");
+            if (!saved || saved.includes("giangnam146-8081e-default-rtdb.firebaseio.com")) {
+                localStorage.setItem(STORAGE_KEY_CLOUD_URL, DEFAULT_FIREBASE_URL);
+                return DEFAULT_FIREBASE_URL;
+            }
+            return saved.replace(/\/+$/, "");
         }
 
         function isLocalServerCapable() {
@@ -495,6 +496,41 @@
 
         function saveBankLocal(bank) {
             localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(bank));
+        }
+
+        function resolvePoolForStudent(grade, semester) {
+            const bank = getBank();
+            const exactKey = `${grade}_${semester}`;
+            if (Array.isArray(bank[exactKey]) && bank[exactKey].length > 0) {
+                return { pool: bank[exactKey], sourceKey: exactKey, isFallbackSample: false };
+            }
+            // Nếu đúng Khối + Kỳ chưa có, tự tìm đề trong cùng Khối hoặc bất kỳ mục nào giáo viên đã nạp
+            const allKeys = Object.keys(bank).filter(k => Array.isArray(bank[k]) && bank[k].length > 0);
+            const sameGradeKey = allKeys.find(k => k.startsWith(`${grade}_`));
+            if (sameGradeKey) {
+                return { pool: bank[sameGradeKey], sourceKey: sameGradeKey, isFallbackSample: false };
+            }
+            if (allKeys.length > 0) {
+                return { pool: bank[allKeys[0]], sourceKey: allKeys[0], isFallbackSample: false };
+            }
+            return { pool: getDefaultFallbackQuestions(), sourceKey: null, isFallbackSample: true };
+        }
+
+        function updateStudentAvailableBankInfo() {
+            const statusEl = document.getElementById("stu-bank-status");
+            if (!statusEl) return;
+            const grade = document.getElementById("stu-grade")?.value || "10";
+            const semester = document.getElementById("stu-semester")?.value || "GK1";
+            const resolved = resolvePoolForStudent(grade, semester);
+            const examLen = Math.min(50, resolved.pool.length);
+
+            if (resolved.isFallbackSample) {
+                statusEl.textContent = `4 câu mẫu (Chưa có đề mới trên mây)`;
+                statusEl.className = "px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-amber-800";
+            } else {
+                statusEl.textContent = `Đề ${examLen}/${resolved.pool.length} câu • 45 phút`;
+                statusEl.className = "px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs sm:text-sm font-bold text-emerald-800";
+            }
         }
 
         function getExamRecords() {
@@ -561,27 +597,31 @@
         }
 
         async function pushBankToCloudAndServer(bank) {
+            let ok = false;
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
                 try {
-                    await fetch(`${cloudBase}/hdtn_bank.json`, {
+                    const res = await fetch(`${cloudBase}/hdtn_bank.json`, {
                         method: "PUT",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(bank),
-                        signal: AbortSignal.timeout(4500)
+                        signal: AbortSignal.timeout(6000)
                     });
+                    if (res.ok) ok = true;
                 } catch (e) {}
             }
             if (isLocalServerCapable()) {
                 try {
-                    await fetch(`${getServerBaseUrl()}/api/bank`, {
+                    const resSrv = await fetch(`${getServerBaseUrl()}/api/bank`, {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(bank),
                         signal: AbortSignal.timeout(2500)
                     });
+                    if (resSrv.ok) ok = true;
                 } catch (e) {}
             }
+            return ok;
         }
 
         async function syncBankFromCloudAndServer(notify = false) {
@@ -589,7 +629,10 @@
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
                 try {
-                    const res = await fetch(`${cloudBase}/hdtn_bank.json`, { signal: AbortSignal.timeout(4500) });
+                    const res = await fetch(`${cloudBase}/hdtn_bank.json`, {
+                        cache: "no-store",
+                        signal: AbortSignal.timeout(6000)
+                    });
                     if (res.ok) {
                         const data = await res.json();
                         if (data && typeof data === "object" && Object.keys(data).length > 0) {
@@ -601,7 +644,10 @@
             }
             if (!loaded && isLocalServerCapable()) {
                 try {
-                    const resSrv = await fetch(`${getServerBaseUrl()}/api/bank`, { signal: AbortSignal.timeout(2000) });
+                    const resSrv = await fetch(`${getServerBaseUrl()}/api/bank`, {
+                        cache: "no-store",
+                        signal: AbortSignal.timeout(2000)
+                    });
                     if (resSrv.ok) {
                         const json = await resSrv.json();
                         if (json && json.data && Object.keys(json.data).length > 0) {
@@ -612,9 +658,11 @@
                 } catch (e) {}
             }
             renderBankPreview();
+            updateStudentAvailableBankInfo();
             if (notify) {
                 showToast(loaded ? "Đã tải ngân hàng đề mới nhất từ đám mây giangnam146-8081e!" : "Đang dùng bộ đề lưu sẵn trên máy.");
             }
+            return loaded;
         }
 
         async function fetchRecordsFromCloudAndServer(notify = false) {
@@ -624,7 +672,7 @@
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
                 try {
-                    const res = await fetch(`${cloudBase}/hdtn_records.json`, { signal: AbortSignal.timeout(4500) });
+                    const res = await fetch(`${cloudBase}/hdtn_records.json`, { cache: "no-store", signal: AbortSignal.timeout(4500) });
                     if (res.ok) {
                         const obj = await res.json();
                         if (obj && typeof obj === "object") {
@@ -639,7 +687,7 @@
 
             if (isLocalServerCapable()) {
                 try {
-                    const resSrv = await fetch(`${getServerBaseUrl()}/api/records`, { signal: AbortSignal.timeout(2000) });
+                    const resSrv = await fetch(`${getServerBaseUrl()}/api/records`, { cache: "no-store", signal: AbortSignal.timeout(2000) });
                     if (resSrv.ok) {
                         const json = await resSrv.json();
                         if (json && Array.isArray(json.data)) {
@@ -1036,23 +1084,37 @@
                 return;
             }
 
+            const startBtn = document.getElementById("start-exam-btn");
+            if (startBtn) {
+                startBtn.disabled = true;
+                startBtn.textContent = "Đang tải đề từ đám mây giangnam146-8081e...";
+            }
+
+            // Đồng bộ đề mới nhất từ đám mây trước khi tạo đề thi cho học sinh
+            await syncBankFromCloudAndServer(false);
+
+            if (startBtn) {
+                startBtn.disabled = false;
+                startBtn.textContent = "Bắt Đầu Làm Bài (Khóa Toàn Màn Hình)";
+            }
+
             try {
                 if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
                     await document.documentElement.requestFullscreen();
                 }
             } catch (e) {}
 
-            const bank = getBank();
-            const key = `${grade}_${semester}`;
-            let pool = Array.isArray(bank[key]) && bank[key].length > 0 ? bank[key] : getDefaultFallbackQuestions();
+            const resolved = resolvePoolForStudent(grade, semester);
+            const pool = resolved.pool;
 
             const selected = shuffleArray(pool).slice(0, 50).map(item => {
-                const indexedOpts = item.options.map((text, idx) => ({ text, isCorrect: idx === item.answer }));
+                const rawOpts = Array.isArray(item.options) ? item.options : [];
+                const indexedOpts = rawOpts.map((text, idx) => ({ text, isCorrect: idx === Number(item.answer) }));
                 const shuffledOpts = shuffleArray(indexedOpts);
                 return {
                     q: item.q,
                     options: shuffledOpts.map(o => o.text),
-                    answer: shuffledOpts.findIndex(o => o.isCorrect)
+                    answer: Math.max(0, shuffledOpts.findIndex(o => o.isCorrect))
                 };
             });
 
@@ -1073,7 +1135,7 @@
             document.getElementById("student-result-card").classList.add("hidden");
             document.getElementById("student-exam-room").classList.remove("hidden");
             document.getElementById("exam-header-student").textContent =
-                `Thí sinh: ${name} • Lớp ${studentClass} • ${SEMESTER_LABELS[semester]} • Mã đề: ${activeExamSession.examCode}`;
+                `Thí sinh: ${name} • Lớp ${studentClass} • ${SEMESTER_LABELS[semester]} • Mã đề: ${activeExamSession.examCode} (${selected.length} câu)`;
 
             renderExamQuestions();
             startExamCountdown();
@@ -1232,6 +1294,7 @@
         function resetStudentToLogin() {
             document.getElementById("student-result-card").classList.add("hidden");
             document.getElementById("student-login-card").classList.remove("hidden");
+            updateStudentAvailableBankInfo();
         }
 
         /* ==================== QUẢN LÝ GIÁO VIÊN ==================== */
@@ -1422,7 +1485,6 @@
             const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
             if (!normalized) return { items: [], skipped: 0 };
 
-            // Tách các khối theo dòng trống (kể cả dòng trống có khoảng trắng) hoặc theo mốc "Câu <số>:"
             const lines = normalized.split("\n");
             const blocks = [];
             let current = [];
@@ -1518,11 +1580,16 @@
             const key = `${grade}_${sem}`;
             bank[key] = [...(bank[key] || []), ...parsed];
             saveBankLocal(bank);
-            await pushBankToCloudAndServer(bank);
+            const cloudOk = await pushBankToCloudAndServer(bank);
             document.getElementById("bank-raw-input").value = "";
             renderBankPreview();
+            updateStudentAvailableBankInfo();
             const skipMsg = skipped > 0 ? ` (bỏ qua ${skipped} đoạn thiếu phương án)` : "";
-            showToast(`Đã lưu ${parsed.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg} & đồng bộ đám mây!`);
+            showToast(
+                cloudOk
+                    ? `Đã lưu ${parsed.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg} & đẩy lên đám mây!`
+                    : `Đã lưu ${parsed.length} câu vào máy (kiểm tra mạng/Rules đám mây)!`
+            );
         }
 
         async function importQuestionsFile(event) {
@@ -1550,10 +1617,15 @@
                 const key = `${grade}_${sem}`;
                 bank[key] = [...(bank[key] || []), ...incoming];
                 saveBankLocal(bank);
-                await pushBankToCloudAndServer(bank);
+                const cloudOk = await pushBankToCloudAndServer(bank);
                 renderBankPreview();
+                updateStudentAvailableBankInfo();
                 const skipMsg = skipped > 0 ? ` (bỏ qua ${skipped} đoạn lỗi)` : "";
-                showToast(`Đã nhập hàng loạt ${incoming.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg}!`);
+                showToast(
+                    cloudOk
+                        ? `Đã nhập hàng loạt ${incoming.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg} lên đám mây!`
+                        : `Đã nhập ${incoming.length} câu hỏi vào máy (kiểm tra kết nối đám mây)!`
+                );
             } catch (e) {
                 showToast("Lỗi đọc tệp câu hỏi!");
             } finally {
@@ -1569,6 +1641,7 @@
             saveBankLocal(bank);
             await pushBankToCloudAndServer(bank);
             renderBankPreview();
+            updateStudentAvailableBankInfo();
             showToast("Đã nạp bộ câu hỏi mẫu & đồng bộ đám mây!");
         }
 
@@ -1580,6 +1653,7 @@
             saveBankLocal(bank);
             await pushBankToCloudAndServer(bank);
             renderBankPreview();
+            updateStudentAvailableBankInfo();
             showToast("Đã xóa ngân hàng mục này.");
         }
 
@@ -1603,7 +1677,7 @@
             const codesInput = document.getElementById("word-codes");
             if (codesInput) codesInput.value = codes.join(", ");
 
-            const pool = getBank()[`${grade}_${sem}`] || getDefaultFallbackQuestions();
+            const pool = resolvePoolForStudent(grade, sem).pool;
             const labels = ["A", "B", "C", "D"];
             let htmlBody = "";
             let allAnswerTables = `<div style="page-break-before: always;"></div><h2 style="text-align:center;">BẢNG ĐÁP ÁN TỔNG HỢP 4 MÃ ĐỀ</h2>`;
@@ -1688,7 +1762,7 @@
             }
         }
 
-        window.addEventListener("DOMContentLoaded", () => {
+        window.addEventListener("DOMContentLoaded", async () => {
             updateClassOptions();
             updateOfflineQueueBanner();
             regenerateWordExamCodes();
@@ -1698,7 +1772,8 @@
             if (badge) {
                 badge.textContent = isLocalServerCapable() ? "Local + Cloud" : "Cloud-Only (GitHub/Web)";
             }
-            syncBankFromCloudAndServer(false);
+            updateStudentAvailableBankInfo();
+            await syncBankFromCloudAndServer(false);
             syncPendingOfflineRecords(false);
             if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
                 navigator.serviceWorker.register("./sw.js").catch(() => {});
