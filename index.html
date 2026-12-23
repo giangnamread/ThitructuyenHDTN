@@ -301,9 +301,13 @@
                             <option value="GK2">Giữa Học Kì II</option>
                             <option value="CK2">Cuối Học Kì II</option>
                         </select>
-                        <span id="bank-count-badge" class="px-3 py-1.5 rounded-xl bg-blue-100 text-blue-800 text-xs font-extrabold">0 câu hỏi</span>
+                        <span id="bank-count-badge" class="px-3 py-1.5 rounded-xl bg-blue-100 text-blue-800 text-xs font-extrabold">0 câu hỏi (Không giới hạn)</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                        <label class="px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs hover:bg-amber-400 cursor-pointer">
+                            Nhập File .txt / .json Hàng Loạt
+                            <input type="file" accept=".txt,.json" onchange="importQuestionsFile(event)" class="hidden" />
+                        </label>
                         <button onclick="loadSampleQuestions()" class="px-3.5 py-2 rounded-xl bg-slate-200 text-slate-900 font-bold text-xs hover:bg-slate-300">
                             Nạp Bộ Câu Hỏi Mẫu
                         </button>
@@ -315,9 +319,9 @@
 
                 <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3">
                     <div class="text-xs font-bold text-slate-700">
-                        Nhập nhanh danh sách câu hỏi (Mỗi câu cách nhau 1 dòng trống, ghi đáp án ở dòng cuối cùng dạng <code>Đáp án : A</code>):
+                        Nhập hàng loạt câu hỏi <strong>không giới hạn</strong> (Mỗi câu cách nhau 1 dòng trống hoặc bắt đầu bằng <code>Câu ...:</code>, ghi đáp án dạng <code>Đáp án : A</code>):
                     </div>
-                    <textarea id="bank-raw-input" rows="7" placeholder="Câu 1: Hoạt động trải nghiệm, hướng nghiệp giúp học sinh phát triển phẩm chất nào?&#10;A. Tự chủ, trách nhiệm và thích ứng nghề nghiệp&#10;B. Chỉ học lý thuyết thuần túy&#10;C. Không cần rèn luyện kỹ năng&#10;D. Tách rời thực tiễn cuộc sống&#10;Đáp án : A" class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono"></textarea>
+                    <textarea id="bank-raw-input" rows="8" placeholder="Câu 1: Hoạt động trải nghiệm, hướng nghiệp giúp học sinh phát triển phẩm chất nào?&#10;A. Tự chủ, trách nhiệm và thích ứng nghề nghiệp&#10;B. Chỉ học lý thuyết thuần túy&#10;C. Không cần rèn luyện kỹ năng&#10;D. Tách rời thực tiễn cuộc sống&#10;Đáp án : A" class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono"></textarea>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="parseAndSaveQuestions()" class="px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs hover:bg-indigo-800">
                             Lưu Vào Ngân Hàng & Đẩy Lên Đám Mây
@@ -354,7 +358,7 @@
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-600 mb-1">Số câu / đề (tối đa 50)</label>
-                        <input id="word-qcount" type="number" value="50" min="1" max="100" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
+                        <input id="word-qcount" type="number" value="50" min="1" max="50" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold" />
                     </div>
                     <div>
                         <label class="block text-xs font-bold text-slate-600 mb-1">4 Mã đề (cách dấu phẩy)</label>
@@ -439,7 +443,7 @@
             box.textContent = msg;
             box.classList.remove("hidden");
             clearTimeout(window.__toastTimer);
-            window.__toastTimer = setTimeout(() => box.classList.add("hidden"), 3800);
+            window.__toastTimer = setTimeout(() => box.classList.add("hidden"), 4200);
         }
 
         function getCloudBaseUrl() {
@@ -694,7 +698,7 @@
 
             const localAlerts = safeJsonParse(localStorage.getItem(STORAGE_KEY_ALERTS), []);
             localAlerts.unshift(alertObj);
-            localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(localAlerts.slice(0, 50)));
+            localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(localAlerts.slice(0, 100)));
 
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
@@ -1275,13 +1279,13 @@
             a.click();
         }
 
-        /* ==================== NGÂN HÀNG CÂU HỎI & XUẤT 4 ĐỀ WORD ==================== */
+        /* ==================== NGÂN HÀNG CÂU HỎI KHÔNG GIỚI HẠN & XUẤT 4 ĐỀ WORD ==================== */
         function renderBankPreview() {
             const grade = document.getElementById("bank-grade")?.value || "10";
             const sem = document.getElementById("bank-semester")?.value || "GK1";
             const list = getBank()[`${grade}_${sem}`] || [];
             const badge = document.getElementById("bank-count-badge");
-            if (badge) badge.textContent = `${list.length} câu hỏi`;
+            if (badge) badge.textContent = `${list.length} câu hỏi (Không giới hạn)`;
 
             const container = document.getElementById("bank-preview-list");
             if (!container) return;
@@ -1301,40 +1305,97 @@
             `).join("");
         }
 
+        function parseQuestionsFromRawText(raw) {
+            const normalized = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+            if (!normalized) return { items: [], skipped: 0 };
+
+            // Tách các khối theo dòng trống (kể cả dòng trống có khoảng trắng) hoặc theo mốc "Câu <số>:"
+            const lines = normalized.split("\n");
+            const blocks = [];
+            let current = [];
+
+            const isQuestionStart = (line) => /^(Câu|Question)\s*\d+\s*[:.)]/i.test(line.trim());
+            const isAnswerLine = (line) => /^(Đáp\s*án|ĐA|HD|Key|Ans)\s*[:.]?\s*[A-D]/i.test(line.trim());
+
+            for (const rawLine of lines) {
+                const line = rawLine.trim();
+                if (!line) {
+                    if (current.length > 0 && current.some(isAnswerLine)) {
+                        blocks.push(current);
+                        current = [];
+                    }
+                    continue;
+                }
+                if (isQuestionStart(line) && current.length > 0 && current.some(isAnswerLine)) {
+                    blocks.push(current);
+                    current = [line];
+                } else {
+                    current.push(line);
+                }
+            }
+            if (current.length > 0) blocks.push(current);
+
+            const letterMap = { A: 0, B: 1, C: 2, D: 3 };
+            const items = [];
+            let skipped = 0;
+
+            for (const block of blocks) {
+                if (block.length < 3) {
+                    skipped++;
+                    continue;
+                }
+
+                const qLine = block[0];
+                const qText = qLine.replace(/^(Câu|Question)\s*\d+\s*[:.)]\s*/i, "").trim();
+
+                const options = [];
+                let answer = 0;
+                let foundAnswer = false;
+
+                for (let i = 1; i < block.length; i++) {
+                    const line = block[i];
+                    const ansMatch = line.match(/^(?:Đáp\s*án|ĐA|HD|Key|Ans)\s*[:.]?\s*([A-D])/i);
+                    if (ansMatch) {
+                        const idx = letterMap[ansMatch[1].toUpperCase()];
+                        if (idx !== undefined) {
+                            answer = idx;
+                            foundAnswer = true;
+                        }
+                        continue;
+                    }
+
+                    const optMatch = line.match(/^(\*)?\s*([A-D])\s*[:.)]\s*(.+)$/i);
+                    if (optMatch) {
+                        const optIdx = letterMap[optMatch[2].toUpperCase()];
+                        if (optMatch[1] === "*" && !foundAnswer) {
+                            answer = optIdx;
+                            foundAnswer = true;
+                        }
+                        options.push(optMatch[3].trim());
+                    } else if (options.length > 0) {
+                        options[options.length - 1] += " " + line;
+                    }
+                }
+
+                if (!qText || options.length < 2) {
+                    skipped++;
+                    continue;
+                }
+
+                while (options.length < 4) options.push("");
+                const finalOptions = options.slice(0, 4);
+                if (answer >= finalOptions.length) answer = 0;
+
+                items.push({ q: qText, options: finalOptions, answer });
+            }
+
+            return { items, skipped };
+        }
+
         async function parseAndSaveQuestions() {
             const raw = (document.getElementById("bank-raw-input")?.value || "").trim();
             if (!raw) return showToast("Vui lòng nhập nội dung câu hỏi!");
-            const blocks = raw.split(/\n\s*\n/);
-            const parsed = [];
-            const letterMap = { A: 0, B: 1, C: 2, D: 3 };
-
-            for (const block of blocks) {
-                const lines = block.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-                if (lines.length < 5) continue;
-                const qText = lines[0].replace(/^Câu\s*\d+\s*[:.]\s*/i, "");
-                const options = [];
-                let answer = 0;
-
-                for (let i = 1; i <= 4; i++) {
-                    let line = lines[i];
-                    if (line.startsWith("*")) {
-                        answer = i - 1;
-                        line = line.slice(1).trim();
-                    }
-                    line = line.replace(/^[A-D]\s*[:.)]\s*/i, "");
-                    options.push(line);
-                }
-
-                const ansLine = lines.slice(5).find(l => /^Đáp\s*án\s*[:.]\s*[A-D]/i.test(l));
-                if (ansLine) {
-                    const match = ansLine.match(/^Đáp\s*án\s*[:.]\s*([A-D])/i);
-                    if (match && letterMap[match[1].toUpperCase()] !== undefined) {
-                        answer = letterMap[match[1].toUpperCase()];
-                    }
-                }
-
-                parsed.push({ q: qText, options, answer });
-            }
+            const { items: parsed, skipped } = parseQuestionsFromRawText(raw);
 
             if (!parsed.length) return showToast("Không nhận diện được câu hỏi đúng định dạng!");
 
@@ -1342,12 +1403,49 @@
             const sem = document.getElementById("bank-semester").value;
             const bank = getBank();
             const key = `${grade}_${sem}`;
-            bank[key] = [...(bank[key] || []), ...parsed].slice(0, 500);
+            bank[key] = [...(bank[key] || []), ...parsed];
             saveBankLocal(bank);
             await pushBankToCloudAndServer(bank);
             document.getElementById("bank-raw-input").value = "";
             renderBankPreview();
-            showToast(`Đã lưu ${parsed.length} câu hỏi & đồng bộ lên đám mây giangnam146-8081e!`);
+            const skipMsg = skipped > 0 ? ` (bỏ qua ${skipped} đoạn thiếu phương án)` : "";
+            showToast(`Đã lưu ${parsed.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg} & đồng bộ đám mây!`);
+        }
+
+        async function importQuestionsFile(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+            try {
+                const txt = await file.text();
+                let incoming = [];
+                let skipped = 0;
+                if (file.name.toLowerCase().endsWith(".json")) {
+                    const data = JSON.parse(txt);
+                    incoming = Array.isArray(data) ? data : (Array.isArray(data.questions) ? data.questions : []);
+                } else {
+                    const res = parseQuestionsFromRawText(txt);
+                    incoming = res.items;
+                    skipped = res.skipped;
+                }
+                if (!incoming.length) {
+                    showToast("Không tìm thấy câu hỏi hợp lệ trong tệp!");
+                    return;
+                }
+                const grade = document.getElementById("bank-grade").value;
+                const sem = document.getElementById("bank-semester").value;
+                const bank = getBank();
+                const key = `${grade}_${sem}`;
+                bank[key] = [...(bank[key] || []), ...incoming];
+                saveBankLocal(bank);
+                await pushBankToCloudAndServer(bank);
+                renderBankPreview();
+                const skipMsg = skipped > 0 ? ` (bỏ qua ${skipped} đoạn lỗi)` : "";
+                showToast(`Đã nhập hàng loạt ${incoming.length} câu hỏi (tổng ${bank[key].length} câu)${skipMsg}!`);
+            } catch (e) {
+                showToast("Lỗi đọc tệp câu hỏi!");
+            } finally {
+                event.target.value = "";
+            }
         }
 
         async function loadSampleQuestions() {
@@ -1375,7 +1473,7 @@
         function exportFourWordExams() {
             const grade = document.getElementById("word-grade").value;
             const sem = document.getElementById("word-semester").value;
-            const count = Math.max(1, Number(document.getElementById("word-qcount").value) || 50);
+            const count = Math.min(50, Math.max(1, Number(document.getElementById("word-qcount").value) || 50));
             const codes = (document.getElementById("word-codes").value || "101, 102, 103, 104")
                 .split(",").map(s => s.trim()).filter(Boolean).slice(0, 4);
 
