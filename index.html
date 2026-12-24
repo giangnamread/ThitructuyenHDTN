@@ -671,11 +671,517 @@
             return window.location.origin;
         }
 
+        /* ==================== ĐIỀU HƯỚNG CHÍNH & TIỆN ÍCH CƠ BẢN ==================== */
+        function switchMainView(view) {
+            const studentSec = document.getElementById("view-student");
+            const loginSec = document.getElementById("view-teacher-login");
+            const panelSec = document.getElementById("view-teacher-panel");
+            const navStu = document.getElementById("nav-student-btn");
+            const navTea = document.getElementById("nav-teacher-btn");
+
+            if (studentSec) studentSec.classList.add("hidden");
+            if (loginSec) loginSec.classList.add("hidden");
+            if (panelSec) panelSec.classList.add("hidden");
+
+            if (navStu) {
+                navStu.className = "px-4 py-2.5 rounded-xl bg-blue-700/80 text-white font-bold text-sm border border-blue-400/40 hover:bg-blue-600 transition";
+            }
+            if (navTea) {
+                navTea.className = "px-4 py-2.5 rounded-xl bg-blue-700/80 text-white font-bold text-sm border border-blue-400/40 hover:bg-blue-600 transition";
+            }
+
+            if (view === "student") {
+                if (studentSec) studentSec.classList.remove("hidden");
+                if (navStu) navStu.className = "px-4 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-sm shadow hover:bg-blue-50 transition";
+                renderStudentDeviceSummary();
+                checkCurrentDeviceLock(false);
+                registerStudentDevicePresence("Mở phòng thi học sinh", true);
+            } else if (view === "teacher-login") {
+                if (loginSec) loginSec.classList.remove("hidden");
+                if (navTea) navTea.className = "px-4 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-sm shadow hover:bg-blue-50 transition";
+            } else if (view === "teacher-panel") {
+                if (panelSec) panelSec.classList.remove("hidden");
+                if (navTea) navTea.className = "px-4 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-sm shadow hover:bg-blue-50 transition";
+                switchTeacherTab("records");
+                fetchRecordsFromCloudAndServer(true);
+                fetchDeviceLocksFromCloud(true);
+                fetchRegisteredDevicesFromCloud(true);
+                pollSupervisorAlerts();
+                renderTeacherQR();
+            }
+        }
+
+        function loginTeacher() {
+            const inp = document.getElementById("teacher-pass-input");
+            const pass = (inp?.value || "").trim();
+            if (pass !== TEACHER_PASS) {
+                showToast("Sai mật khẩu quản trị giáo viên!");
+                return;
+            }
+            switchMainView("teacher-panel");
+            showToast("Đã mở bảng điều khiển giáo viên.");
+        }
+
+        function switchTeacherTab(tab) {
+            const tabs = ["records", "locks", "bank", "word", "qr"];
+            tabs.forEach(t => {
+                const sec = document.getElementById(`ttab-${t}`);
+                const btn = document.getElementById(`tbtn-${t}`);
+                if (sec) sec.classList.toggle("hidden", t !== tab);
+                if (btn) {
+                    btn.className = t === tab
+                        ? "px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs sm:text-sm"
+                        : "px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm";
+                }
+            });
+
+            if (tab === "records") renderRecordsTable();
+            if (tab === "locks") {
+                fetchDeviceLocksFromCloud(true);
+                fetchRegisteredDevicesFromCloud(true);
+            }
+            if (tab === "bank") renderBankPreview();
+            if (tab === "qr") renderTeacherQR();
+        }
+
+        function updateClassOptions() {
+            const grade = document.getElementById("stu-grade")?.value || "10";
+            const sel = document.getElementById("stu-class");
+            if (!sel) return;
+            const current = sel.value;
+            const classes = ["A", "B", "C", "D", "E"].map(c => `${grade}${c}`);
+            sel.innerHTML = classes.map(c => `<option value="${c}">${c}</option>`).join("");
+            if (classes.includes(current)) sel.value = current;
+        }
+
+        function getBank() {
+            return safeJsonParse(localStorage.getItem(STORAGE_KEY_BANK), {});
+        }
+
+        function saveBankLocal(bank) {
+            localStorage.setItem(STORAGE_KEY_BANK, JSON.stringify(bank || {}));
+        }
+
+        function getBankStorageKey(schoolYear, grade, sem) {
+            return `${schoolYear || DEFAULT_SCHOOL_YEAR}_${grade}_${sem}`;
+        }
+
+        function getQuestionsForKey(bank, schoolYear, grade, sem) {
+            const b = bank || {};
+            const k1 = getBankStorageKey(schoolYear, grade, sem);
+            if (Array.isArray(b[k1]) && b[k1].length) return b[k1];
+            const k2 = `${grade}_${sem}`;
+            if (Array.isArray(b[k2]) && b[k2].length) return b[k2];
+            return [];
+        }
+
+        function getDefaultFallbackQuestions() {
+            return [
+                {
+                    q: "Hoạt động trải nghiệm, hướng nghiệp giúp học sinh phát triển năng lực nào?",
+                    options: ["Thích ứng với cuộc sống và nghề nghiệp", "Chỉ ghi nhớ máy móc", "Né tránh tập thể", "Không cần lập kế hoạch"],
+                    answer: 0
+                },
+                {
+                    q: "Khi làm việc nhóm hiệu quả, học sinh cần thể hiện phẩm chất nào?",
+                    options: ["Trách nhiệm và tôn trọng ý kiến", "Áp đặt người khác", "Đùn đẩy nhiệm vụ", "Bỏ mặc mục tiêu chung"],
+                    answer: 0
+                }
+            ];
+        }
+
+        function resolvePoolForStudent(grade, sem, schoolYear) {
+            const bank = getBank();
+            const pool = getQuestionsForKey(bank, schoolYear, grade, sem);
+            if (pool.length) return { pool, isFallback: false };
+            return { pool: getDefaultFallbackQuestions(), isFallback: true };
+        }
+
+        function updateStudentAvailableBankInfo() {
+            const el = document.getElementById("stu-bank-status");
+            if (!el) return;
+            const sy = document.getElementById("stu-schoolyear")?.value || DEFAULT_SCHOOL_YEAR;
+            const gr = document.getElementById("stu-grade")?.value || "10";
+            const sem = document.getElementById("stu-semester")?.value || "GK1";
+            const res = resolvePoolForStudent(gr, sem, sy);
+            el.textContent = res.isFallback
+                ? `Đang dùng bộ câu hỏi mẫu (${res.pool.length} câu) — NH ${sy} • Khối ${gr} • ${SEMESTER_LABELS[sem] || sem}`
+                : `Sẵn sàng ${res.pool.length} câu hỏi trong ngân hàng — NH ${sy} • Khối ${gr} • ${SEMESTER_LABELS[sem] || sem}`;
+        }
+
+        function getExamRecords() {
+            return safeJsonParse(localStorage.getItem(STORAGE_KEY_RECORDS), []);
+        }
+
+        function saveExamRecordsLocal(list) {
+            localStorage.setItem(STORAGE_KEY_RECORDS, JSON.stringify(Array.isArray(list) ? list : []));
+        }
+
+        function updateOfflineQueueBanner() {
+            const banner = document.getElementById("offline-queue-banner");
+            const textEl = document.getElementById("offline-queue-text");
+            const pending = safeJsonParse(localStorage.getItem(STORAGE_KEY_PENDING_SYNC), []);
+            if (!banner || !textEl) return;
+            if (Array.isArray(pending) && pending.length > 0) {
+                textEl.textContent = `Có ${pending.length} phiếu đang chờ đồng bộ lên đám mây giangnam146-8081e.`;
+                banner.classList.remove("hidden");
+            } else {
+                banner.classList.add("hidden");
+            }
+        }
+
+        function generateExamCode1000to9999(usedSet = new Set()) {
+            let code = "";
+            for (let i = 0; i < 50; i++) {
+                code = String(Math.floor(1000 + Math.random() * 9000));
+                if (!usedSet.has(code)) {
+                    usedSet.add(code);
+                    return code;
+                }
+            }
+            return String(Date.now()).slice(-4);
+        }
+
+        function regenerateWordExamCodes() {
+            const inp = document.getElementById("word-codes");
+            if (!inp) return;
+            const used = new Set();
+            const codes = [0, 1, 2, 3].map(() => generateExamCode1000to9999(used));
+            inp.value = codes.join(", ");
+        }
+
+        function shuffleArray(arr) {
+            const a = Array.isArray(arr) ? [...arr] : [];
+            for (let i = a.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [a[i], a[j]] = [a[j], a[i]];
+            }
+            return a;
+        }
+
+        function buildNormalized50Details(record) {
+            const labels = ["A", "B", "C", "D"];
+            const rawDetails = Array.isArray(record?.details) ? record.details : [];
+            const totalQ = Number(record?.totalQuestions) || rawDetails.length || 50;
+            const correctCount = Number(record?.correctCount) || 0;
+            const out = [];
+
+            for (let i = 0; i < 50; i++) {
+                if (rawDetails[i]) {
+                    const d = rawDetails[i];
+                    const chosen = typeof d.chosen === "number" ? d.chosen : -1;
+                    const ans = typeof d.answer === "number" ? d.answer : 0;
+                    out.push({
+                        index: i + 1,
+                        isEmptySlot: false,
+                        chosen,
+                        answer: ans,
+                        chosenLabel: chosen >= 0 ? (labels[chosen] || "-") : "-",
+                        ansLabel: labels[ans] || "A",
+                        isCorrect: Boolean(d.isCorrect !== undefined ? d.isCorrect : (chosen >= 0 && chosen === ans))
+                    });
+                } else if (i < totalQ) {
+                    out.push({
+                        index: i + 1,
+                        isEmptySlot: false,
+                        chosen: -1,
+                        answer: 0,
+                        chosenLabel: "-",
+                        ansLabel: "A",
+                        isCorrect: i < correctCount
+                    });
+                } else {
+                    out.push({
+                        index: i + 1,
+                        isEmptySlot: true,
+                        chosen: -1,
+                        answer: 0,
+                        chosenLabel: "-",
+                        ansLabel: "-",
+                        isCorrect: false
+                    });
+                }
+            }
+            return out;
+        }
+
+        function renderRecordsTable() {
+            const tbody = document.getElementById("records-table-body");
+            if (!tbody) return;
+            const yearFilter = document.getElementById("records-year-filter")?.value || "ALL";
+            const allRecords = getExamRecords();
+            const records = yearFilter === "ALL"
+                ? allRecords
+                : allRecords.filter(r => (r.schoolYear || DEFAULT_SCHOOL_YEAR) === yearFilter);
+
+            if (!records.length) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500">Chưa có phiếu chấm nào.</td></tr>`;
+                return;
+            }
+
+            const labels = ["A", "B", "C", "D"];
+            tbody.innerHTML = records.map(r => {
+                const details = Array.isArray(r.details) ? r.details : [];
+                const previewChips = details.length
+                    ? details.slice(0, 6).map((d, idx) => {
+                        const ok = d.chosen >= 0 && d.chosen === d.answer;
+                        const cLab = d.chosen >= 0 ? labels[d.chosen] : "-";
+                        const aLab = labels[d.answer] || "A";
+                        return `<span class="inline-block px-1.5 py-0.5 mr-1 mb-1 rounded border text-[11px] font-mono ${ok ? "bg-emerald-50 border-emerald-400 text-emerald-800" : "bg-red-50 border-red-400 text-red-800"}">${idx + 1}:${cLab}/${aLab}</span>`;
+                    }).join("") + (details.length > 6 ? `<span class="text-[11px] text-slate-500">+${details.length - 6} câu</span>` : "")
+                    : `<span class="text-xs text-slate-400">${r.correctCount ?? 0}/${r.totalQuestions ?? 50} đúng</span>`;
+
+                const statusClass = r.cheated ? "text-red-700 font-extrabold" : "text-emerald-700 font-bold";
+                return `
+                    <tr class="${r.cheated ? "bg-red-50/70" : "hover:bg-slate-50"}">
+                        <td class="p-3 font-bold text-slate-900">${r.studentName || "---"}</td>
+                        <td class="p-3 font-semibold">${r.studentClass || "---"}</td>
+                        <td class="p-3 text-xs">${r.schoolYear || DEFAULT_SCHOOL_YEAR}</td>
+                        <td class="p-3 text-xs">
+                            <div class="font-bold">${SEMESTER_LABELS[r.semester] || r.semester || "---"}</div>
+                            <div class="text-slate-500">Đề ${r.examCode || "---"}</div>
+                        </td>
+                        <td class="p-3 font-extrabold ${r.cheated ? "text-red-700" : "text-blue-700"}">${Number(r.score || 0).toFixed(2)}</td>
+                        <td class="p-3 max-w-xs">${previewChips}</td>
+                        <td class="p-3 text-xs">
+                            <div class="${statusClass}">${r.status || (r.cheated ? "BỊ HỦY DO GIAN LẬN" : "Hoàn thành")}</div>
+                            <div class="text-slate-400 font-mono">${r.submittedAt || ""}</div>
+                        </td>
+                        <td class="p-3 text-right whitespace-nowrap space-x-1">
+                            <button type="button" onclick="openExamDetailModal('${String(r.id).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                                Đáp Án / In
+                            </button>
+                            <button type="button" onclick="deleteExamRecord('${String(r.id).replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 rounded-lg bg-red-100 hover:bg-red-200 text-red-700 text-xs font-bold">
+                                Xóa
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function checkCurrentDeviceLock(showMessage = false) {
+            const dev = detectDeviceProfile();
+            await fetchDeviceLocksFromCloud(false);
+            const lock = deviceLocksCache[dev.fingerprint];
+            const banner = document.getElementById("device-lock-banner");
+            const loginCard = document.getElementById("student-login-card");
+
+            if (lock && lock.locked !== false) {
+                if (banner) banner.classList.remove("hidden");
+                if (loginCard) loginCard.classList.add("hidden");
+                const reasonEl = document.getElementById("device-lock-reason");
+                const metaEl = document.getElementById("device-lock-meta");
+                if (reasonEl) reasonEl.textContent = `Lý do khóa: ${lock.reason || "Vi phạm quy chế thi"} (${lock.time || ""}).`;
+                if (metaEl) {
+                    metaEl.innerHTML = `
+                        <div>Thí sinh: ${lock.studentName || "---"} • Lớp ${lock.studentClass || "---"} • Đề ${lock.examCode || "---"}</div>
+                        <div>Thiết bị: ${lock.summary || dev.summary}</div>
+                        <div>Mã vân tay: ${dev.fingerprint}</div>
+                    `;
+                }
+                if (showMessage) showToast("Thiết bị vẫn đang bị khóa bởi giáo viên.");
+            } else {
+                if (banner) banner.classList.add("hidden");
+                if (loginCard) loginCard.classList.remove("hidden");
+                if (showMessage) showToast("Thiết bị đã được mở khóa, có thể vào thi.");
+            }
+        }
+
+        async function syncBankFromCloudAndServer(notify = false) {
+            const cloudBase = getCloudBaseUrl();
+            if (!cloudBase) return;
+            try {
+                const res = await fetch(`${cloudBase}/hdtn_bank.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && typeof data === "object") {
+                        const merged = { ...data, ...getBank() };
+                        saveBankLocal(merged);
+                    }
+                }
+                updateStudentAvailableBankInfo();
+                if (notify) showToast("Đã cập nhật ngân hàng đề từ đám mây.");
+            } catch (e) {
+                if (notify) showToast("Dùng ngân hàng đề cục bộ (chưa kết nối được đám mây).");
+            }
+        }
+
+        async function pushBankToCloudAndServer(bank) {
+            const cloudBase = getCloudBaseUrl();
+            if (!cloudBase) return false;
+            try {
+                const res = await fetch(`${cloudBase}/hdtn_bank.json`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(bank || {})
+                });
+                return res.ok;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        async function pushRecordToCloudAndServer(ssPayload) {
+            const rec = ssPayload?.record || ssPayload;
+            if (!rec || !rec.id) return false;
+            const cloudBase = getCloudBaseUrl();
+            const safeId = String(rec.id).replace(/[^a-zA-Z0-9_-]/g, "_");
+            try {
+                const res = await fetch(`${cloudBase}/hdtn_records/${safeId}.json`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(rec)
+                });
+                return res.ok;
+            } catch (e) {
+                const pending = safeJsonParse(localStorage.getItem(STORAGE_KEY_PENDING_SYNC), []);
+                pending.push(ssPayload);
+                localStorage.setItem(STORAGE_KEY_PENDING_SYNC, JSON.stringify(pending));
+                updateOfflineQueueBanner();
+                return false;
+            }
+        }
+
+        async function syncPendingOfflineRecords(notify = false) {
+            const pending = safeJsonParse(localStorage.getItem(STORAGE_KEY_PENDING_SYNC), []);
+            if (!Array.isArray(pending) || !pending.length) {
+                updateOfflineQueueBanner();
+                return;
+            }
+            const remaining = [];
+            for (const payload of pending) {
+                const ok = await pushRecordToCloudAndServer(payload);
+                if (!ok) remaining.push(payload);
+            }
+            localStorage.setItem(STORAGE_KEY_PENDING_SYNC, JSON.stringify(remaining));
+            updateOfflineQueueBanner();
+            if (notify) showToast(`Đã đồng bộ xong. Còn ${remaining.length} phiếu chờ.`);
+        }
+
+        async function fetchRecordsFromCloudAndServer(renderTable = false) {
+            const map = new Map();
+            getExamRecords().forEach(r => { if (r && r.id) map.set(String(r.id), r); });
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                try {
+                    const res = await fetch(`${cloudBase}/hdtn_records.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && typeof data === "object") {
+                            Object.entries(data).forEach(([k, v]) => {
+                                if (v && typeof v === "object") {
+                                    const id = String(v.id || k);
+                                    map.set(id, { id, ...v });
+                                }
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+            const merged = Array.from(map.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+            saveExamRecordsLocal(merged);
+            if (renderTable) renderRecordsTable();
+            return merged;
+        }
+
+        function renderSupervisorAlertsBox() {
+            const box = document.getElementById("supervisor-alert-box");
+            const listEl = document.getElementById("supervisor-alert-list");
+            if (!box || !listEl) return;
+            const list = supervisorAlertsCache || [];
+            if (!list.length) {
+                box.classList.add("hidden");
+                listEl.innerHTML = "";
+                return;
+            }
+            box.classList.remove("hidden");
+            listEl.innerHTML = list.slice(0, 10).map(a => `
+                <div class="bg-red-950/85 border border-red-300/40 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <strong>${a.studentName || "---"}</strong> (Lớp ${a.studentClass || "---"} • Đề ${a.examCode || "---"}): ${a.reason || "Vi phạm"}
+                        ${a.deviceSummary ? `<span class="text-red-200 text-xs"> — ${a.deviceSummary}</span>` : ""}
+                    </div>
+                    <span class="text-xs font-mono text-red-200">${a.time || ""}</span>
+                </div>
+            `).join("");
+        }
+
+        async function pollSupervisorAlerts() {
+            const cloudBase = getCloudBaseUrl();
+            if (!cloudBase) return;
+            try {
+                const res = await fetch(`${cloudBase}/hdtn_alerts.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+                if (!res.ok) return;
+                const data = await res.json();
+                const list = data && typeof data === "object"
+                    ? Object.entries(data).map(([k, v]) => ({ id: (v && v.id) || k, ...(v || {}) })).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0))
+                    : [];
+                supervisorAlertsCache = list;
+                localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(list));
+                renderSupervisorAlertsBox();
+                renderDeviceLocksTable();
+            } catch (e) {}
+        }
+
+        function playAlarmBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = "sawtooth";
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.45);
+            } catch (e) {}
+        }
+
+        async function clearSupervisorAlerts() {
+            supervisorAlertsCache = [];
+            localStorage.setItem(STORAGE_KEY_ALERTS, "[]");
+            renderSupervisorAlertsBox();
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) fetch(`${cloudBase}/hdtn_alerts.json`, { method: "DELETE" }).catch(() => {});
+        }
+
+        function downloadSupervisorAlertsJson() {
+            const blob = new Blob([JSON.stringify(supervisorAlertsCache, null, 2)], { type: "application/json" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+        }
+
+        function downloadSupervisorAlertsCsv() {
+            const rows = [["Ho Ten", "Lop", "Ma De", "Thiet Bi", "Ly Do", "Thoi Gian"]];
+            supervisorAlertsCache.forEach(a => rows.push([a.studentName || "", a.studentClass || "", a.examCode || "", a.deviceSummary || "", a.reason || "", a.time || ""]));
+            const csv = "\uFEFF" + rows.map(r => r.map(x => `"${String(x).replace(/"/g, '""')}"`).join(",")).join("\n");
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `CanhBao_GianLan_${new Date().toISOString().slice(0, 10)}.csv`;
+            a.click();
+        }
+
+        async function saveCloudConfig() {
+            const inp = document.getElementById("cloud-endpoint-input");
+            const val = (inp?.value || DEFAULT_FIREBASE_URL).trim().replace(/\/+$/, "");
+            localStorage.setItem(STORAGE_KEY_CLOUD_URL, val);
+            await fetchRecordsFromCloudAndServer(true);
+            await fetchDeviceLocksFromCloud(true);
+            await fetchRegisteredDevicesFromCloud(true);
+            showToast("Đã lưu và kiểm tra kết nối đám mây.");
+        }
+
         /* ==================== NHẬN DẠNG CẤU HÌNH & KHÓA THIẾT BỊ ==================== */
         function fnv1aHash(str) {
             let h = 0x811c9dc5;
-            for (let i = 0; i < str.length; i++) {
-                h ^= str.charCodeAt(i);
+            const s = String(str || "");
+            for (let i = 0; i < s.length; i++) {
+                h ^= s.charCodeAt(i);
                 h = Math.imul(h, 0x01000193);
             }
             return (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
@@ -688,8 +1194,8 @@
                 if (!gl) return { vendor: "", renderer: "" };
                 const dbg = gl.getExtension("WEBGL_debug_renderer_info");
                 return {
-                    vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : "",
-                    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : ""
+                    vendor: dbg ? String(gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) || "") : "",
+                    renderer: dbg ? String(gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : ""
                 };
             } catch (e) {
                 return { vendor: "", renderer: "" };
@@ -698,53 +1204,63 @@
 
         function detectDeviceProfile() {
             if (cachedDeviceProfile) return cachedDeviceProfile;
-            const ua = navigator.userAgent || "";
-            const isMobile = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac|Linux|Android/i.test(ua));
-            const deviceType = /iPad|Tablet/i.test(ua) ? "Máy tính bảng" : (isMobile ? "Điện thoại" : "Máy tính");
+            try {
+                const ua = navigator.userAgent || "";
+                const isMobile = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac|Linux|Android/i.test(ua));
+                const deviceType = /iPad|Tablet/i.test(ua) ? "Máy tính bảng" : (isMobile ? "Điện thoại" : "Máy tính");
 
-            let modelName = "PC / Laptop";
-            const androidMatch = ua.match(/Android[^;)]*;\s*([^;)]+)\s+Build/i);
-            if (/iPhone/i.test(ua)) modelName = "iPhone";
-            else if (/iPad/i.test(ua)) modelName = "iPad";
-            else if (androidMatch && androidMatch[1]) modelName = androidMatch[1].trim();
-            else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) modelName = "Windows PC";
-            else if (/Mac OS X/i.test(ua)) modelName = "Mac";
-            else if (/CrOS/i.test(ua)) modelName = "Chromebook";
-            else if (/Linux/i.test(ua)) modelName = "Linux PC";
+                let modelName = "PC / Laptop";
+                const androidMatch = ua.match(/Android[^;)]*;\s*([^;)]+)\s+Build/i);
+                if (/iPhone/i.test(ua)) modelName = "iPhone";
+                else if (/iPad/i.test(ua)) modelName = "iPad";
+                else if (androidMatch && androidMatch[1]) modelName = androidMatch[1].trim();
+                else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) modelName = "Windows PC";
+                else if (/Mac OS X/i.test(ua)) modelName = "Mac";
+                else if (/CrOS/i.test(ua)) modelName = "Chromebook";
+                else if (/Linux/i.test(ua)) modelName = "Linux PC";
 
-            const gl = getWebGLInfo();
-            const gpuClean = (gl.renderer || "").replace(/ANGLE \(([^)]+)\)/i, "$1").trim();
-            const cores = navigator.hardwareConcurrency || "?";
-            const mem = navigator.deviceMemory ? `${navigator.deviceMemory}GB RAM` : "";
-            const screenRes = `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}x`;
-            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-            const lang = navigator.language || "";
-            const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+                const gl = getWebGLInfo();
+                const gpuClean = (gl.renderer || "").replace(/ANGLE \(([^)]+)\)/i, "$1").trim();
+                const cores = navigator.hardwareConcurrency || "?";
+                const mem = navigator.deviceMemory ? `${navigator.deviceMemory}GB RAM` : "";
+                const screenRes = `${screen.width || 0}x${screen.height || 0}@${window.devicePixelRatio || 1}x`;
+                let tz = "";
+                try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+                const lang = navigator.language || "";
+                const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
 
-            const rawSig = [platform, cores, mem, screenRes, tz, lang, gl.vendor, gl.renderer].join("|");
-            const fingerprint = "DEV_" + fnv1aHash(rawSig) + "_" + fnv1aHash(ua + "|" + rawSig).slice(0, 6);
+                const rawSig = [platform, cores, mem, screenRes, tz, lang, gl.vendor, gl.renderer].join("|");
+                const fingerprint = "DEV_" + fnv1aHash(rawSig) + "_" + fnv1aHash(ua + "|" + rawSig).slice(0, 6);
 
-            const specParts = [
-                `${deviceType} (${modelName})`,
-                gpuClean ? `GPU: ${gpuClean}` : "",
-                `CPU: ${cores} luồng`,
-                mem,
-                screenRes
-            ].filter(Boolean);
+                const specParts = [
+                    `${deviceType} (${modelName})`,
+                    gpuClean ? `GPU: ${gpuClean}` : "",
+                    `CPU: ${cores} luồng`,
+                    mem,
+                    screenRes
+                ].filter(Boolean);
 
-            cachedDeviceProfile = {
-                fingerprint,
-                deviceType,
-                modelName,
-                platform,
-                cores,
-                memory: navigator.deviceMemory || null,
-                screenRes,
-                gpu: gpuClean || "Không công bố",
-                timezone: tz,
-                language: lang,
-                summary: specParts.join(" • ")
-            };
+                cachedDeviceProfile = {
+                    fingerprint,
+                    deviceType,
+                    modelName,
+                    platform,
+                    cores,
+                    memory: navigator.deviceMemory || null,
+                    screenRes,
+                    gpu: gpuClean || "Không công bố",
+                    timezone: tz,
+                    language: lang,
+                    summary: specParts.join(" • ")
+                };
+            } catch (e) {
+                cachedDeviceProfile = {
+                    fingerprint: "DEV_FALLBACK",
+                    deviceType: "Thiết bị",
+                    modelName: "Trình duyệt",
+                    summary: "Thiết bị (Không đọc được chi tiết cấu hình)"
+                };
+            }
             return cachedDeviceProfile;
         }
 
