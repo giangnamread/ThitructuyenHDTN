@@ -1,7 +1,7 @@
 // Service Worker cho Hệ Thống Khảo Thí Trực Tuyến Môn HĐTN
 // Đơn vị: Sở GD-ĐT Quảng Trị - TT GDNN-GDTX Gio Linh (GV: Nguyễn Giang Nam)
 
-const CACHE_NAME = 'hdtn-offline-exam-v2';
+const CACHE_NAME = 'hdtn-offline-exam-v3';
 const ASSETS_TO_CACHE = [
   './',
   './index.html'
@@ -35,6 +35,22 @@ self.addEventListener('fetch', (event) => {
     url.hostname.endsWith('firebaseio.com') ||
     url.hostname.endsWith('firebasedatabase.app')
   ) {
+    return;
+  }
+
+  // Network-first cho HTML/trang chính để laptop luôn nhận bản cập nhật mới nhất
+  if (event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname === '/') {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response && response.status === 200) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(event.request).then((c) => c || caches.match('./index.html')))
+    );
     return;
   }
 
