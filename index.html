@@ -99,6 +99,9 @@
                     <button type="button" onclick="checkCurrentDeviceLock(true)" class="px-4 py-2.5 rounded-xl bg-white text-red-900 font-extrabold text-xs hover:bg-red-100">
                         Kiểm Tra Lại Trạng Thái Mở Khóa
                     </button>
+                    <button type="button" onclick="forceRefreshExamApp()" class="px-4 py-2.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-xs hover:bg-amber-300">
+                        Xóa Cache & Tải Lại Trang
+                    </button>
                 </div>
             </div>
 
@@ -401,6 +404,9 @@
                         <p class="text-xs text-slate-500">Tự nhận dạng cấu hình & tên thiết bị. Thí sinh không thể thi lại trên thiết bị này cho đến khi giáo viên bấm <strong>Mở Khóa Cho Thi Lại</strong>.</p>
                     </div>
                     <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="promptUnlockByFingerprint()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold text-xs hover:bg-emerald-700">
+                            Mở Khóa Theo Mã Thiết Bị
+                        </button>
                         <button type="button" onclick="fetchRegisteredDevicesFromCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs hover:bg-slate-700">
                             Tải Máy Đã Vào Thi
                         </button>
@@ -961,9 +967,19 @@
         }
 
         async function checkCurrentDeviceLock(showMessage = false) {
-            const dev = detectDeviceProfile();
+            const dev = await detectDeviceProfileAsync();
             await fetchDeviceLocksFromCloud(false);
-            const lock = deviceLocksCache[dev.fingerprint];
+
+            const localLocks = getLocalDeviceLocks();
+            const matchedKey = Object.keys(deviceLocksCache || {}).find(k => {
+                const entry = deviceLocksCache[k];
+                if (!entry || entry.locked === false) return false;
+                if (k === dev.fingerprint) return true;
+                if (entry.summary && dev.summary && entry.summary === dev.summary) return true;
+                return false;
+            });
+            const lock = matchedKey ? deviceLocksCache[matchedKey] : null;
+
             const banner = document.getElementById("device-lock-banner");
             const loginCard = document.getElementById("student-login-card");
 
@@ -976,10 +992,39 @@
                 if (metaEl) {
                     metaEl.innerHTML = `
                         <div>Thí sinh: ${lock.studentName || "---"} • Lớp ${lock.studentClass || "---"} • Đề ${lock.examCode || "---"}</div>
-                        <div>Thiết bị: ${lock.summary || dev.summary}</div>
-                        <div>Mã vân tay: ${dev.fingerprint}</div>
+                        <div>Thiết bị bị khóa: ${lock.summary || dev.summary}</div>
+                        <div>Thiết bị hiện tại: ${dev.summary}</div>
+                        <div>Mã vân tay: ${matchedKey}</div>
                     `;
                 }
+                if (showMessage) showToast("Thiết bị vẫn đang bị khóa bởi giáo viên.");
+            } else {
+                // Dọn khóa cục bộ nếu đám mây đã mở khóa
+                if (localLocks[dev.fingerprint]) {
+                    delete localLocks[dev.fingerprint];
+                    saveLocalDeviceLocks(localLocks);
+                }
+                if (banner) banner.classList.add("hidden");
+                if (loginCard) loginCard.classList.remove("hidden");
+                if (showMessage) showToast("Thiết bị đã được mở khóa, có thể vào thi.");
+            }
+        }
+
+        async function forceRefreshExamApp() {
+            try {
+                if ("caches" in window) {
+                    const keys = await caches.keys();
+                    await Promise.all(keys.map(k => caches.delete(k)));
+                }
+                if ("serviceWorker" in navigator) {
+                    const regs = await navigator.serviceWorker.getRegistrations();
+                    await Promise.all(regs.map(r => r.unregister()));
+                }
+            } catch (e) {}
+            const url = new URL(window.location.href);
+            url.searchParams.set("v", String(Date.now()));
+            window.location.replace(url.toString());
+        }
                 if (showMessage) showToast("Thiết bị vẫn đang bị khóa bởi giáo viên.");
             } else {
                 if (banner) banner.classList.add("hidden");
@@ -1211,13 +1256,24 @@
 
                 let modelName = "PC / Laptop";
                 const androidMatch = ua.match(/Android[^;)]*;\s*([^;)]+)\s+Build/i);
-                if (/iPhone/i.test(ua)) modelName = "iPhone";
-                else if (/iPad/i.test(ua)) modelName = "iPad";
-                else if (androidMatch && androidMatch[1]) modelName = androidMatch[1].trim();
-                else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) modelName = "Windows PC";
-                else if (/Mac OS X/i.test(ua)) modelName = "Mac";
-                else if (/CrOS/i.test(ua)) modelName = "Chromebook";
-                else if (/Linux/i.test(ua)) modelName = "Linux PC";
+                const iphoneMatch = ua.match(/iPhone OS (\d+[_\d]*)/i);
+                if (/iPhone/i.test(ua)) {
+                    modelName = iphoneMatch ? `iPhone (iOS ${iphoneMatch[1].replace(/_/g, ".")})` : "iPhone";
+                } else if (/iPad/i.test(ua)) {
+                    modelName = "iPad";
+                } else if (androidMatch && androidMatch[1] && !/^K$/i.test(androidMatch[1].trim())) {
+                    modelName = androidMatch[1].trim();
+                } else if (/Android/i.test(ua)) {
+                    modelName = "Điện thoại Android";
+                } else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) {
+                    modelName = "Windows PC";
+                } else if (/Mac OS X/i.test(ua)) {
+                    modelName = "Mac";
+                } else if (/CrOS/i.test(ua)) {
+                    modelName = "Chromebook";
+                } else if (/Linux/i.test(ua)) {
+                    modelName = "Linux PC";
+                }
 
                 const gl = getWebGLInfo();
                 const gpuClean = (gl.renderer || "").replace(/ANGLE \(([^)]+)\)/i, "$1").trim();
@@ -1261,6 +1317,43 @@
                     summary: "Thiết bị (Không đọc được chi tiết cấu hình)"
                 };
             }
+            return cachedDeviceProfile;
+        }
+
+        async function detectDeviceProfileAsync() {
+            const base = detectDeviceProfile();
+            try {
+                if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === "function") {
+                    const hi = await navigator.userAgentData.getHighEntropyValues(["model", "platformVersion"]);
+                    if (hi && hi.model && hi.model.trim()) {
+                        base.modelName = hi.model.trim();
+                        const specParts = [
+                            `${base.deviceType} (${base.modelName})`,
+                            base.gpu && base.gpu !== "Không công bố" ? `GPU: ${base.gpu}` : "",
+                            `CPU: ${base.cores} luồng`,
+                            base.memory ? `${base.memory}GB RAM` : "",
+                            base.screenRes
+                        ].filter(Boolean);
+                        base.summary = specParts.join(" • ");
+                        renderStudentDeviceSummary();
+                    }
+                }
+            } catch (e) {}
+            return base;
+        }
+
+        function renderStudentDeviceSummary() {
+            const el = document.getElementById("stu-device-summary");
+            if (!el) return;
+            const dev = detectDeviceProfile();
+            el.textContent = `${dev.summary} • Mã: ${dev.fingerprint}`;
+        }
+
+        async function promptUnlockByFingerprint() {
+            const fp = window.prompt("Nhập mã vân tay thiết bị cần mở khóa (ví dụ DEV_...):");
+            if (!fp || !fp.trim()) return;
+            await unlockDeviceByFingerprint(fp.trim());
+        }
             return cachedDeviceProfile;
         }
 
@@ -2442,6 +2535,7 @@
                 badge.textContent = isLocalServerCapable() ? "Local + Cloud" : "Cloud-Only (GitHub/Web)";
             }
             updateStudentAvailableBankInfo();
+            await detectDeviceProfileAsync();
             await checkCurrentDeviceLock(false);
             await registerStudentDevicePresence("Mở chương trình thi", true);
             await syncBankFromCloudAndServer(false);
