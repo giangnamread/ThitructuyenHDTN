@@ -19,6 +19,7 @@ const BANK_FILE = path.join(DATA_DIR, 'ngan_hang_cau_hoi.json');
 const RECORDS_FILE = path.join(DATA_DIR, 'danh_sach_phieu_cham.json');
 const ALERTS_FILE = path.join(DATA_DIR, 'canh_bao_gian_lan.json');
 const DEVICES_FILE = path.join(DATA_DIR, 'thiet_bi_da_vao_thi.json');
+const DEVICE_LOCKS_FILE = path.join(DATA_DIR, 'thiet_bi_bi_khoa.json');
 
 if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 if (!fs.existsSync(SUBMISSIONS_DIR)) fs.mkdirSync(SUBMISSIONS_DIR, { recursive: true });
@@ -26,8 +27,7 @@ if (!fs.existsSync(BANK_FILE)) fs.writeFileSync(BANK_FILE, JSON.stringify({}, nu
 if (!fs.existsSync(RECORDS_FILE)) fs.writeFileSync(RECORDS_FILE, JSON.stringify([], null, 2), 'utf8');
 if (!fs.existsSync(ALERTS_FILE)) fs.writeFileSync(ALERTS_FILE, JSON.stringify([], null, 2), 'utf8');
 if (!fs.existsSync(DEVICES_FILE)) fs.writeFileSync(DEVICES_FILE, JSON.stringify([], null, 2), 'utf8');
-        if (pathname === '/api/alerts') {
-            if (req.method === 'GET') {
+if (!fs.existsSync(DEVICE_LOCKS_FILE)) fs.writeFileSync(DEVICE_LOCKS_FILE, JSON.stringify([], null, 2), 'utf8');
                 const alerts = JSON.parse(fs.readFileSync(ALERTS_FILE, 'utf8'));
                 return sendJSON(res, 200, { success: true, data: alerts });
             }
@@ -60,176 +60,31 @@ if (!fs.existsSync(DEVICES_FILE)) fs.writeFileSync(DEVICES_FILE, JSON.stringify(
                 return sendJSON(res, 200, { success: true });
             }
         }
-    }
-    return results;
-}
 
-function startPublicTunnel(targetPort = PORT) {
-    const portNum = Number(targetPort) || PORT;
-    if (tunnelProcess && (tunnelState === 'starting' || tunnelState === 'running') && activeTunnelPort === portNum) {
-        return { state: tunnelState, url: activeTunnelUrl, port: activeTunnelPort, message: tunnelMessage };
-    }
-
-    if (tunnelProcess) {
-        try { tunnelProcess.kill(); } catch (e) {}
-        tunnelProcess = null;
-    }
-
-    activeTunnelPort = portNum;
-    activeTunnelUrl = '';
-    tunnelState = 'starting';
-    tunnelMessage = `Đang khởi tạo đường hầm Internet cho cổng ${portNum}...`;
-
-    const trySpawn = (cmd, args, fallbackFn) => {
-        let proc;
-        try {
-            proc = spawn(cmd, args, { shell: true, windowsHide: true });
-        } catch (e) {
-            if (fallbackFn) return fallbackFn();
-            tunnelState = 'error';
-            tunnelMessage = 'Không tìm thấy công cụ tạo đường hầm trên máy.';
-            return;
+        if (pathname === '/api/device-locks') {
+            if (req.method === 'GET') {
+                const locks = JSON.parse(fs.readFileSync(DEVICE_LOCKS_FILE, 'utf8'));
+                return sendJSON(res, 200, { success: true, data: locks });
+            }
+            if (req.method === 'POST') {
+                const lockObj = await parseRequestBody(req);
+                const locks = JSON.parse(fs.readFileSync(DEVICE_LOCKS_FILE, 'utf8'));
+                const idx = locks.findIndex(d => d && d.fingerprint === lockObj.fingerprint);
+                if (idx >= 0) locks[idx] = lockObj; else locks.unshift(lockObj);
+                fs.writeFileSync(DEVICE_LOCKS_FILE, JSON.stringify(locks.slice(0, 500), null, 2), 'utf8');
+                return sendJSON(res, 200, { success: true });
+            }
         }
 
-        tunnelProcess = proc;
-        let fallbackTriggered = false;
-
-        const handleOutput = (chunk) => {
-            const text = chunk.toString();
-            const cfMatch = text.match(/https:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/);
-            const ltMatch = text.match(/https:\/\/[a-zA-Z0-9-]+\.loca\.lt/);
-            const found = (cfMatch && cfMatch[0]) || (ltMatch && ltMatch[0]);
-            if (found && !activeTunnelUrl) {
-                activeTunnelUrl = found;
-                tunnelState = 'running';
-                tunnelMessage = `Đường hầm Internet đang hoạt động (cổng ${portNum})!`;
-                console.log(`[TUNNEL ONLINE] Port ${portNum} -> ${activeTunnelUrl}`);
-            }
-        };
-
-        proc.stdout.on('data', handleOutput);
-        proc.stderr.on('data', handleOutput);
-
-        proc.on('error', () => {
-            if (!fallbackTriggered && fallbackFn) {
-                fallbackTriggered = true;
-                fallbackFn();
-            } else {
-                tunnelState = 'error';
-                tunnelMessage = `Chưa cài cloudflared. Hãy dùng đám mây giangnam146-8081e hoặc link LAN.`;
-            }
-        });
-
-        proc.on('exit', (code) => {
-            if (!activeTunnelUrl && !fallbackTriggered && fallbackFn) {
-                fallbackTriggered = true;
-                fallbackFn();
-                return;
-            }
-            if (tunnelProcess === proc) {
-                tunnelProcess = null;
-                if (tunnelState !== 'error') {
-                    tunnelState = 'stopped';
-                    tunnelMessage = `Đường hầm cổng ${portNum} đã dừng (mã ${code ?? 0}).`;
-                }
-            }
-        });
-    };
-
-    trySpawn(
-        'cloudflared',
-        ['tunnel', '--url', `http://127.0.0.1:${portNum}`],
-        () => {
-            tunnelMessage = `Đang thử mở đường hầm dự phòng (localtunnel cổng ${portNum})...`;
-            trySpawn('npx', ['--yes', 'localtunnel', '--port', String(portNum)], null);
-        }
-    );
-
-    return { state: tunnelState, url: activeTunnelUrl, port: activeTunnelPort, message: tunnelMessage };
-}
-
-function sendJSON(res, statusCode, data) {
-    res.writeHead(statusCode, {
-        'Content-Type': 'application/json; charset=utf-8',
-        'Access-Control-Allow-Origin': '*',
-        'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type'
-    });
-    res.end(JSON.stringify(data));
-}
-
-function parseRequestBody(req) {
-    return new Promise((resolve, reject) => {
-        let body = '';
-        req.on('data', chunk => { body += chunk.toString(); });
-        req.on('end', () => {
-            try {
-                resolve(body ? JSON.parse(body) : {});
-            } catch (err) {
-                reject(err);
-            }
-        });
-        req.on('error', reject);
-    });
-}
-
-const server = http.createServer(async (req, res) => {
-    const parsedUrl = new URL(req.url, `http://localhost:${PORT}`);
-    const pathname = parsedUrl.pathname;
-
-    if (req.method === 'OPTIONS') {
-        res.writeHead(204, {
-            'Access-Control-Allow-Origin': '*',
-            'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
-            'Access-Control-Allow-Headers': 'Content-Type'
-        });
-        return res.end();
-    }
-
-    if (pathname === '/api/status' && req.method === 'GET') {
-        return sendJSON(res, 200, {
-            online: true,
-            port: PORT,
-            school: 'Sở GD-ĐT Quảng Trị - Trung Tâm GDNN-GDTX Gio Linh',
-            teacher: 'Nguyễn Giang Nam',
-            lanUrls: getLanIPs(PORT),
-            tunnel: {
-                state: tunnelState,
-                url: activeTunnelUrl,
-                port: activeTunnelPort,
-                message: tunnelMessage
-            }
-        });
-    }
-
-    if (pathname === '/api/tunnel/start' && req.method === 'POST') {
-        let requestedPort = PORT;
-        try {
-            const body = await parseRequestBody(req);
-            if (body && body.port) {
-                const p = Number(body.port);
-                if (p >= 1024 && p <= 65535) requestedPort = p;
-            }
-        } catch (e) {}
-        const result = startPublicTunnel(requestedPort);
-        return sendJSON(res, 200, { success: true, ...result, lanUrls: getLanIPs(PORT) });
-    }
-
-    if (pathname === '/api/alerts') {
-        if (req.method === 'GET') {
-            const alerts = JSON.parse(fs.readFileSync(ALERTS_FILE, 'utf8'));
-            return sendJSON(res, 200, { success: true, data: alerts });
-        }
-        if (req.method === 'POST') {
-            const alertObj = await parseRequestBody(req);
-            const alerts = JSON.parse(fs.readFileSync(ALERTS_FILE, 'utf8'));
-            alerts.unshift(alertObj);
-            fs.writeFileSync(ALERTS_FILE, JSON.stringify(alerts.slice(0, 100), null, 2), 'utf8');
-            console.log(`[CANH BAO GIAN LAN] ${alertObj.studentName} (${alertObj.studentClass}): ${alertObj.reason}`);
+        if (pathname.startsWith('/api/device-locks/') && req.method === 'DELETE') {
+            const targetFp = decodeURIComponent(pathname.replace('/api/device-locks/', ''));
+            const locks = JSON.parse(fs.readFileSync(DEVICE_LOCKS_FILE, 'utf8'));
+            const filtered = locks.filter(d => d && String(d.fingerprint) !== String(targetFp));
+            fs.writeFileSync(DEVICE_LOCKS_FILE, JSON.stringify(filtered, null, 2), 'utf8');
             return sendJSON(res, 200, { success: true });
         }
-        if (req.method === 'DELETE') {
-            fs.writeFileSync(ALERTS_FILE, JSON.stringify([], null, 2), 'utf8');
+
+        if (pathname === '/api/bank') {
             return sendJSON(res, 200, { success: true });
         }
     }
