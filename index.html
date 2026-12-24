@@ -1534,50 +1534,79 @@
                 tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500">Chưa có phiếu chấm nào trong mục đã chọn.</td></tr>`;
                 return;
             }
-            tbody.innerHTML = records.map(r => `
-                <tr class="${r.cheated ? "bg-red-50 text-red-900 font-semibold" : "hover:bg-slate-50"}">
-                    <td class="p-3 font-bold">${r.studentName}</td>
-                    <td class="p-3">${r.studentClass}</td>
-                    <td class="p-3 text-xs font-semibold text-slate-700">${r.schoolYear || DEFAULT_SCHOOL_YEAR}</td>
-                    <td class="p-3 text-xs">
-                        <div class="font-bold">${SEMESTER_LABELS[r.semester] || r.semester}</div>
-                        <div class="font-mono text-slate-500">Đề ${r.examCode || "---"}</div>
-                    </td>
-                    <td class="p-3 font-extrabold ${r.cheated ? "text-red-700" : "text-blue-700"}">
-                        <div>${Number(r.score).toFixed(2)}</div>
-                        <div class="text-[11px] font-normal text-slate-500">${r.correctCount || 0}/${r.totalQuestions || 0} đúng</div>
-                    </td>
-                    <td class="p-3">
-                        ${formatCompactAnswerStripHtml(r.details, 10)}
-                    </td>
-                    <td class="p-3 text-xs">
-                        <div>${r.status || "Hợp lệ"}</div>
-                        <div class="text-[11px] text-slate-400">${r.submittedAt || ""}</div>
-                    </td>
-                    <td class="p-3 text-right whitespace-nowrap space-x-1">
-                        <button type="button" onclick="openExamDetailModal('${r.id}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">Đáp Án / In</button>
-                        <button type="button" onclick="deleteExamRecord('${r.id}')" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold hover:bg-red-200">Xóa</button>
-                    </td>
-                </tr>
-            `).join("");
+
+            tbody.innerHTML = records.map(r => {
+                const statusBadge = r.cheated
+                    ? `<span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 font-bold text-xs">${r.status || "Bị hủy"}</span>`
+                    : `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${r.status || "Hợp lệ"}</span>`;
+                const scoreClass = r.cheated || Number(r.score) === 0 ? "text-red-600 font-black" : "text-blue-700 font-extrabold";
+                return `
+                    <tr class="hover:bg-slate-50 align-top">
+                        <td class="p-3 font-bold text-slate-900">
+                            <div>${r.studentName || "---"}</div>
+                            ${r.teacherComment ? `<div class="text-[11px] font-medium text-indigo-700 mt-0.5">NX: ${r.teacherComment}</div>` : ""}
+                        </td>
+                        <td class="p-3 font-semibold">${r.studentClass || "---"}</td>
+                        <td class="p-3 text-xs font-semibold text-slate-700">${r.schoolYear || DEFAULT_SCHOOL_YEAR}</td>
+                        <td class="p-3 text-xs">
+                            <div class="font-bold">${SEMESTER_LABELS[r.semester] || r.semester || "---"}</div>
+                            <div class="font-mono text-slate-500">Mã đề: ${r.examCode || "---"}</div>
+                        </td>
+                        <td class="p-3 ${scoreClass}">${Number(r.score || 0).toFixed(2)}</td>
+                        <td class="p-3">${formatCompactAnswerStripHtml(r.details, 10)}</td>
+                        <td class="p-3">${statusBadge}</td>
+                        <td class="p-3 text-right whitespace-nowrap space-x-1">
+                            <button type="button" onclick="openExamDetailModal('${String(r.id).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
+                                Đáp Án / In
+                            </button>
+                            <button type="button" onclick="deleteExamRecord('${String(r.id).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold hover:bg-red-200">
+                                Xóa
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
         }
 
-        function build50AnswerGridHtml(details) {
+        function build50AnswerGridHtml(details, record = null) {
             const labels = ["A", "B", "C", "D"];
             const cells = [];
             const fullKeyList = [];
+            const hasDetails = Array.isArray(details) && details.length > 0;
+            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record?.totalQuestions) || 0));
+            const correctQ = hasDetails
+                ? details.filter(d => d && d.chosen === d.answer).length
+                : Math.min(totalQ, Math.max(0, Number(record?.correctCount) || 0));
+
             for (let i = 0; i < 50; i++) {
-                const item = details[i];
+                const item = hasDetails ? details[i] : null;
                 if (!item) {
-                    cells.push(`
-                        <div class="rounded-xl border border-slate-200 bg-slate-50 p-2 text-center text-[11px] text-slate-500">
-                            <div class="flex items-center justify-between font-bold">
-                                <span>C.${i + 1}</span>
-                                <span>Chưa có</span>
+                    if (!hasDetails && i < totalQ) {
+                        const isEstimatedCorrect = i < correctQ;
+                        cells.push(`
+                            <div class="rounded-xl border p-2 text-center text-[11px] ${
+                                isEstimatedCorrect
+                                    ? "bg-emerald-50 border-emerald-300 text-emerald-900"
+                                    : "bg-red-50 border-red-300 text-red-900 font-bold"
+                            }">
+                                <div class="flex items-center justify-between font-bold">
+                                    <span>C.${i + 1}</span>
+                                    <span>${isEstimatedCorrect ? "Đúng*" : "Sai*"}</span>
+                                </div>
+                                <div class="font-mono mt-0.5">Tổng hợp</div>
                             </div>
-                            <div class="font-mono mt-0.5">—/—</div>
-                        </div>
-                    `);
+                        `);
+                    } else {
+                        cells.push(`
+                            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2 text-center text-[11px] text-slate-500">
+                                <div class="flex items-center justify-between font-bold">
+                                    <span>C.${i + 1}</span>
+                                    <span>Chưa có</span>
+                                </div>
+                                <div class="font-mono mt-0.5">—/—</div>
+                            </div>
+                        `);
+                    }
                     continue;
                 }
                 const isCorrect = item.chosen === item.answer;
@@ -1612,6 +1641,11 @@
                             <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Chưa có</span>
                         </div>
                     </div>
+                    ${!hasDetails && totalQ > 0 ? `
+                        <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
+                            Phiếu này trên đám mây chỉ lưu tổng hợp (${correctQ}/${totalQ} câu đúng), không có mảng chi tiết từng câu. Dấu * là đối chiếu theo số câu đúng/sai tổng hợp.
+                        </div>
+                    ` : ""}
                     <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
                         ${cells.join("")}
                     </div>
@@ -1669,7 +1703,7 @@
             currentlyViewedRecord.__latestPngUrl = dataUrl;
 
             const details = Array.isArray(currentlyViewedRecord.details) ? currentlyViewedRecord.details : [];
-            const grid50Html = build50AnswerGridHtml(details);
+            const grid50Html = build50AnswerGridHtml(details, currentlyViewedRecord);
 
             let detailHtml = "";
             if (!details.length) {
@@ -1782,13 +1816,26 @@
             const teacherComment = (record.teacherComment || "").trim();
 
             let gridRowsHtml = "";
+            const hasDetails = details.length > 0;
+            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record.totalQuestions) || 0));
+            const correctQ = hasDetails
+                ? details.filter(d => d && d.chosen === d.answer).length
+                : Math.min(totalQ, Math.max(0, Number(record.correctCount) || 0));
+
             for (let r = 0; r < 5; r++) {
                 gridRowsHtml += "<tr>";
                 for (let c = 0; c < 10; c++) {
                     const idx = r * 10 + c;
                     const item = details[idx];
                     if (!item) {
-                        gridRowsHtml += `<td style="border:1px solid #94a3b8; padding:4px; text-align:center; color:#64748b; font-size:10pt;"><b>C.${idx + 1}</b><br/>—</td>`;
+                        if (!hasDetails && idx < totalQ) {
+                            const ok = idx < correctQ;
+                            gridRowsHtml += `<td style="border:1px solid ${ok ? "#16a34a" : "#dc2626"}; background:${ok ? "#f0fdf4" : "#fee2e2"}; color:${ok ? "#14532d" : "#7f1d1d"}; padding:4px; text-align:center; font-size:10pt;">
+                                <b>C.${idx + 1} (${ok ? "Đúng*" : "Sai*"})</b><br/>Tổng hợp
+                            </td>`;
+                        } else {
+                            gridRowsHtml += `<td style="border:1px solid #94a3b8; padding:4px; text-align:center; color:#64748b; font-size:10pt;"><b>C.${idx + 1}</b><br/>—</td>`;
+                        }
                     } else {
                         const isCorrect = item.chosen === item.answer;
                         const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Trống";
@@ -1831,36 +1878,55 @@
                     <meta charset="utf-8" />
                     <title>Bai_Thi_${record.studentClass}_${record.studentName}</title>
                     <style>
-                        body { font-family: "Times New Roman", serif; font-size: 13pt; line-height: 1.4; color: #000; }
-                        table.header { width: 100%; border-collapse: collapse; margin-bottom: 10px; }
+                        @page { size: A4 portrait; margin: 8mm; }
+                        html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
+                        body { font-family: "Times New Roman", serif; font-size: 11.5pt; line-height: 1.3; color: #000; }
+                        .a4-sheet {
+                            width: 100%;
+                            min-height: 277mm;
+                            box-sizing: border-box;
+                            display: flex;
+                            flex-direction: column;
+                            justify-content: space-between;
+                        }
+                        table.header { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
                         table.header td { text-align: center; font-weight: bold; vertical-align: top; }
-                        .box-info { border: 1px solid #000; padding: 8px 12px; margin-bottom: 12px; }
+                        .box-info { border: 1px solid #000; padding: 7px 10px; margin-bottom: 10px; }
+                        table.grid-50 { width: 100%; border-collapse: collapse; table-layout: fixed; }
+                        table.grid-50 td { height: 15mm; vertical-align: middle; }
+                        .sign-block { width: 100%; margin-top: auto; padding-top: 26mm; text-align: center; }
+                        @media print {
+                            .a4-sheet { height: 278mm; min-height: 0; page-break-after: avoid; break-after: avoid; }
+                        }
                     </style>
                 </head>
                 <body>
-                    <table class="header">
-                        <tr>
-                            <td>SỞ GD-ĐT QUẢNG TRỊ<br/>TRUNG TÂM GDNN-GDTX GIO LINH</td>
-                            <td>BÀI LÀM KIỂM TRA ${semLabel.toUpperCase()}<br/>MÔN: ${SUBJECT_NAME.toUpperCase()} — NĂM HỌC ${syLabel}</td>
-                        </tr>
-                    </table>
-                    <div class="box-info">
-                        <div><b>Họ và tên thí sinh:</b> ${record.studentName} &nbsp;&nbsp;&nbsp;&nbsp; <b>Lớp:</b> ${record.studentClass} &nbsp;&nbsp;&nbsp;&nbsp; <b>Mã đề:</b> ${record.examCode}</div>
-                        <div><b>Điểm bài thi:</b> <span style="font-size:15pt;">${Number(record.score).toFixed(2)} điểm</span> (Đúng ${record.correctCount || 0}/${record.totalQuestions || 0} câu) &nbsp;&nbsp;&nbsp;&nbsp; <b>Trạng thái:</b> ${record.status || "Hợp lệ"}</div>
-                        <div><b>Các câu làm sai:</b> ${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có"} &nbsp;&nbsp;&nbsp;&nbsp; <b>Nộp lúc:</b> ${record.submittedAt || ""}</div>
-                        <div style="margin-top:6px;"><b>Nhận xét của giáo viên:</b> ${teacherComment || "........................................................................................................................"}</div>
+                    <div class="a4-sheet">
+                        <div>
+                            <table class="header">
+                                <tr>
+                                    <td>SỞ GD-ĐT QUẢNG TRỊ<br/>TRUNG TÂM GDNN-GDTX GIO LINH</td>
+                                    <td>PHIẾU CHẤM BÀI LÀM&nbsp;&nbsp;${semLabel.toUpperCase()}<br/>Năm Học: ${syLabel}<br/>Môn: Hoạt động trải nghiệm</td>
+                                </tr>
+                            </table>
+                            <div class="box-info">
+                                <div><b>Họ và tên thí sinh:</b> ${record.studentName} &nbsp;&nbsp;&nbsp;&nbsp; <b>Lớp:</b> ${record.studentClass} &nbsp;&nbsp;&nbsp;&nbsp; <b>Mã đề:</b> ${record.examCode}</div>
+                                <div><b>Điểm bài thi:</b> <span style="font-size:14pt;">${Number(record.score).toFixed(2)} điểm</span> (Đúng ${record.correctCount || 0}/${record.totalQuestions || 0} câu) &nbsp;&nbsp;&nbsp;&nbsp; <b>Trạng thái:</b> ${record.status || "Hợp lệ"}</div>
+                                <div><b>Các câu làm sai:</b> ${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có"} &nbsp;&nbsp;&nbsp;&nbsp; <b>Nộp lúc:</b> ${record.submittedAt || ""}</div>
+                                <div style="margin-top:4px;"><b>Nhận xét của giáo viên:</b> ${teacherComment || "........................................................................................................................"}</div>
+                            </div>
+                            <div>
+                                <div style="font-weight:bold; margin-bottom:5px;">ĐÁP ÁN TRONG PHIẾU CHẤM (ĐỦ 50 CÂU • HS CHỌN | ĐÁP ÁN CHUẨN):</div>
+                                <table class="grid-50">${gridRowsHtml}</table>
+                            </div>
+                        </div>
+                        <table class="sign-block">
+                            <tr>
+                                <td style="width:50%;"><b>Thí sinh dự thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>${record.studentName}</td>
+                                <td style="width:50%;"><b>Giáo viên coi/chấm thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>........................................</td>
+                            </tr>
+                        </table>
                     </div>
-                    <div style="margin-bottom:14px;">
-                        <div style="font-weight:bold; margin-bottom:4px;">ĐÁP ÁN TRONG PHIẾU CHẤM (ĐỦ 50 CÂU • HS CHỌN | ĐÁP ÁN CHUẨN):</div>
-                        <table style="width:100%; border-collapse:collapse;">${gridRowsHtml}</table>
-                    </div>
-                    ${questionsHtml}
-                    <table style="width:100%; margin-top:24px; text-align:center;">
-                        <tr>
-                            <td><b>Thí sinh dự thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>${record.studentName}</td>
-                            <td><b>Giáo viên coi/chấm thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>........................................</td>
-                        </tr>
-                    </table>
                 </body>
                 </html>
             `;
@@ -1893,73 +1959,24 @@
                 .filter(Boolean);
             const teacherComment = (record.teacherComment || "").trim();
 
+            // Khung tỷ lệ chuẩn trang A4 dọc (1240 x 1754) để in 1 tờ A4 gọn đẹp
             const width = 1240;
-            const paddingX = 64;
+            const totalHeight = 1754;
+            const paddingX = 56;
             const contentWidth = width - paddingX * 2;
-            const lineHeight = 28;
 
             const measureCanvas = document.createElement("canvas");
             const mCtx = measureCanvas.getContext("2d");
 
-            mCtx.font = "19px Arial, sans-serif";
+            mCtx.font = "bold 20px Arial, sans-serif";
             const wrongSummaryText = `Các câu làm sai: ${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có (Đúng 100%)"}`;
-            const wrongSummaryLines = wrapCanvasText(mCtx, wrongSummaryText, contentWidth - 44);
+            const wrongSummaryLines = wrapCanvasText(mCtx, wrongSummaryText, contentWidth - 40);
 
-            mCtx.font = "bold 19px Arial, sans-serif";
+            mCtx.font = "bold 20px Arial, sans-serif";
             const commentText = `Nhận xét của giáo viên: ${teacherComment || "(Chưa có nhận xét)"}`;
-            const commentLines = wrapCanvasText(mCtx, commentText, contentWidth - 44);
+            const commentLines = wrapCanvasText(mCtx, commentText, contentWidth - 40);
 
-            const infoBoxHeight = 140 + wrongSummaryLines.length * 25 + commentLines.length * 26;
-            const gridSectionHeight = 320;
-            const renderedBlocks = [];
-            let totalHeight = 125 + infoBoxHeight + 18 + gridSectionHeight + 24;
-
-            if (!details.length) {
-                renderedBlocks.push({
-                    isEmptyNotice: true,
-                    lines: ["Phiếu lưu tổng hợp điểm (không có chi tiết từng câu)."],
-                    height: 60
-                });
-                totalHeight += 60;
-            } else {
-                details.forEach((item, idx) => {
-                    const isCorrect = item.chosen === item.answer;
-                    const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Không chọn";
-                    const correctLabel = labels[item.answer] || "A";
-                    const statusText = isCorrect ? "ĐÚNG" : "CÂU SAI";
-
-                    mCtx.font = "bold 20px Arial, sans-serif";
-                    const qTitle = `Câu ${idx + 1}: ${item.q} [HS chọn: ${chosenLabel} | Đáp án: ${correctLabel} → ${statusText}]`;
-                    const qLines = wrapCanvasText(mCtx, qTitle, contentWidth - 28);
-
-                    mCtx.font = "18px Arial, sans-serif";
-                    const optLineGroups = (item.options || []).map((opt, oIdx) => {
-                        let suffix = "";
-                        if (oIdx === item.chosen && oIdx === item.answer) suffix = "  [HS chọn • Đáp án đúng]";
-                        else if (oIdx === item.answer) suffix = "  [Đáp án đúng]";
-                        else if (oIdx === item.chosen) suffix = "  [HS chọn SAI]";
-                        return {
-                            oIdx,
-                            isAnswer: oIdx === item.answer,
-                            isChosen: oIdx === item.chosen,
-                            lines: wrapCanvasText(mCtx, `${labels[oIdx]}. ${opt}${suffix}`, contentWidth - 52)
-                        };
-                    });
-
-                    const optTotalLines = optLineGroups.reduce((acc, g) => acc + g.lines.length, 0);
-                    const blockHeight = 20 + qLines.length * lineHeight + optTotalLines * 25 + 22;
-
-                    renderedBlocks.push({
-                        isCorrect,
-                        qLines,
-                        optLineGroups,
-                        height: blockHeight
-                    });
-                    totalHeight += blockHeight + 14;
-                });
-            }
-
-            totalHeight += 170;
+            const infoBoxHeight = Math.max(150, 118 + wrongSummaryLines.length * 26 + commentLines.length * 27);
 
             const canvas = document.createElement("canvas");
             canvas.width = width;
@@ -1969,85 +1986,121 @@
             ctx.fillStyle = "#ffffff";
             ctx.fillRect(0, 0, width, totalHeight);
 
+            // Header chuẩn A4
             ctx.fillStyle = "#0f172a";
             ctx.textAlign = "center";
-            ctx.font = "bold 20px Arial, sans-serif";
-            ctx.fillText(`SỞ GD-ĐT QUẢNG TRỊ — TRUNG TÂM GDNN-GDTX GIO LINH — NĂM HỌC ${syLabel}`, width / 2, 48);
-            ctx.font = "bold 26px Arial, sans-serif";
-            ctx.fillText(`PHIẾU CHẤM & BÀI LÀM ${semLabel.toUpperCase()} — MÔN: ${SUBJECT_NAME.toUpperCase()}`, width / 2, 84);
+            ctx.font = "bold 22px Arial, sans-serif";
+            ctx.fillText("SỞ GD-ĐT QUẢNG TRỊ", paddingX + contentWidth * 0.24, 58);
+            ctx.fillText("TRUNG TÂM GDNN-GDTX GIO LINH", paddingX + contentWidth * 0.24, 88);
 
+            ctx.font = "bold 26px Arial, sans-serif";
+            ctx.fillText(`PHIẾU CHẤM BÀI LÀM  ${semLabel.toUpperCase()}`, paddingX + contentWidth * 0.70, 58);
+            ctx.font = "bold 20px Arial, sans-serif";
+            ctx.fillText(`Năm Học: ${syLabel}`, paddingX + contentWidth * 0.70, 88);
+            ctx.fillText("Môn: Hoạt động trải nghiệm", paddingX + contentWidth * 0.70, 116);
+
+            // Khung thông tin thí sinh
+            const infoTop = 142;
             ctx.fillStyle = "#f8fafc";
             ctx.strokeStyle = "#334155";
-            ctx.lineWidth = 2;
-            ctx.fillRect(paddingX, 108, contentWidth, infoBoxHeight);
-            ctx.strokeRect(paddingX, 108, contentWidth, infoBoxHeight);
+            ctx.lineWidth = 2.5;
+            ctx.fillRect(paddingX, infoTop, contentWidth, infoBoxHeight);
+            ctx.strokeRect(paddingX, infoTop, contentWidth, infoBoxHeight);
 
             ctx.textAlign = "left";
             ctx.fillStyle = "#0f172a";
-            ctx.font = "bold 21px Arial, sans-serif";
-            ctx.fillText(`Họ và tên thí sinh: ${record.studentName}`, paddingX + 22, 144);
-            ctx.fillText(`Lớp: ${record.studentClass}  •  Năm học: ${syLabel}  •  Mã đề: ${record.examCode}`, paddingX + 540, 144);
+            ctx.font = "bold 22px Arial, sans-serif";
+            ctx.fillText(`Họ và tên thí sinh: ${record.studentName}`, paddingX + 22, infoTop + 38);
+            ctx.fillText(`Lớp: ${record.studentClass}  •  Năm học: ${syLabel}  •  Mã đề: ${record.examCode}`, paddingX + 540, infoTop + 38);
 
             ctx.fillStyle = record.cheated ? "#b91c1c" : "#1d4ed8";
-            ctx.font = "bold 23px Arial, sans-serif";
+            ctx.font = "bold 25px Arial, sans-serif";
             ctx.fillText(
                 `Điểm bài thi: ${Number(record.score).toFixed(2)} điểm (Đúng ${record.correctCount || 0}/${record.totalQuestions || 0} câu)`,
                 paddingX + 22,
-                184
+                infoTop + 76
             );
 
             ctx.fillStyle = "#334155";
-            ctx.font = "19px Arial, sans-serif";
-            ctx.fillText(`Trạng thái: ${record.status || "Hợp lệ"}    •    Thời gian nộp: ${record.submittedAt || ""}`, paddingX + 22, 218);
+            ctx.font = "20px Arial, sans-serif";
+            ctx.fillText(`Trạng thái: ${record.status || "Hợp lệ"}    •    Thời gian nộp: ${record.submittedAt || ""}`, paddingX + 22, infoTop + 108);
 
-            let metaY = 250;
+            let metaY = infoTop + 138;
             ctx.fillStyle = wrongNumbers.length ? "#b91c1c" : "#15803d";
-            ctx.font = "bold 19px Arial, sans-serif";
+            ctx.font = "bold 20px Arial, sans-serif";
             for (const line of wrongSummaryLines) {
-                ctx.fillText(line, paddingX + 22, metaY);
-                metaY += 25;
-            }
-
-            ctx.fillStyle = "#1e1b4b";
-            ctx.font = "bold 19px Arial, sans-serif";
-            for (const line of commentLines) {
                 ctx.fillText(line, paddingX + 22, metaY);
                 metaY += 26;
             }
 
-            // VẼ BẢNG Ô LƯỚI ĐÁP ÁN TRONG PHIẾU CHẤM (10 CỘT x 5 HÀNG = 50 CÂU)
-            const gridTop = 108 + infoBoxHeight + 18;
+            ctx.fillStyle = "#1e1b4b";
+            ctx.font = "bold 20px Arial, sans-serif";
+            for (const line of commentLines) {
+                ctx.fillText(line, paddingX + 22, metaY);
+                metaY += 27;
+            }
+
+            // Bảng ô lưới 50 câu mở rộng cho dễ nhìn, căn xuống dưới trang A4
+            const signBlockHeight = 205;
+            const signTop = totalHeight - signBlockHeight - 44;
+            const gridTop = infoTop + infoBoxHeight + 48;
+            const gridAvailableHeight = Math.max(460, signTop - gridTop - 52);
+
             ctx.fillStyle = "#0f172a";
             ctx.textAlign = "left";
-            ctx.font = "bold 18px Arial, sans-serif";
-            ctx.fillText("ĐÁP ÁN TRONG PHIẾU CHẤM (50 CÂU • HS CHỌN / ĐÁP ÁN CHUẨN • ĐÚNG / SAI):", paddingX, gridTop + 18);
+            ctx.font = "bold 21px Arial, sans-serif";
+            ctx.fillText("ĐÁP ÁN TRONG PHIẾU CHẤM (50 CÂU • HS CHỌN / ĐÁP ÁN CHUẨN • ĐÚNG / SAI):", paddingX, gridTop);
 
             const cols = 10;
             const rows = 5;
-            const cellW = contentWidth / cols;
-            const cellH = 54;
-            const cellsStartY = gridTop + 28;
+            const gapX = 6;
+            const gapY = 8;
+            const cellsStartY = gridTop + 20;
+            const cellW = (contentWidth - gapX * (cols - 1)) / cols;
+            const cellH = (gridAvailableHeight - gapY * (rows - 1)) / rows;
+
+            const hasDetails = details.length > 0;
+            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record.totalQuestions) || 0));
+            const correctQ = hasDetails
+                ? details.filter(d => d && d.chosen === d.answer).length
+                : Math.min(totalQ, Math.max(0, Number(record.correctCount) || 0));
 
             for (let idx = 0; idx < 50; idx++) {
                 const r = Math.floor(idx / cols);
                 const c = idx % cols;
-                const cx = paddingX + c * cellW;
-                const cy = cellsStartY + r * cellH;
+                const cx = paddingX + c * (cellW + gapX);
+                const cy = cellsStartY + r * (cellH + gapY);
                 const item = details[idx];
 
                 if (!item) {
-                    ctx.fillStyle = "#f8fafc";
-                    ctx.strokeStyle = "#cbd5e1";
-                    ctx.lineWidth = 1;
-                    ctx.fillRect(cx, cy, cellW, cellH);
-                    ctx.strokeRect(cx, cy, cellW, cellH);
+                    if (!hasDetails && idx < totalQ) {
+                        const ok = idx < correctQ;
+                        ctx.fillStyle = ok ? "#dcfce7" : "#fee2e2";
+                        ctx.strokeStyle = ok ? "#16a34a" : "#dc2626";
+                        ctx.lineWidth = 2;
+                        ctx.fillRect(cx, cy, cellW, cellH);
+                        ctx.strokeRect(cx, cy, cellW, cellH);
 
-                    ctx.fillStyle = "#64748b";
-                    ctx.textAlign = "center";
-                    ctx.font = "bold 14px Arial, sans-serif";
-                    ctx.fillText(`C.${idx + 1}`, cx + cellW / 2, cy + 22);
-                    ctx.font = "13px Arial, sans-serif";
-                    ctx.fillText("—", cx + cellW / 2, cy + 42);
+                        ctx.fillStyle = ok ? "#14532d" : "#7f1d1d";
+                        ctx.textAlign = "center";
+                        ctx.font = "bold 17px Arial, sans-serif";
+                        ctx.fillText(`C.${idx + 1} ${ok ? "Đúng*" : "Sai*"}`, cx + cellW / 2, cy + cellH * 0.42);
+                        ctx.font = "15px Arial, sans-serif";
+                        ctx.fillText("Tổng hợp", cx + cellW / 2, cy + cellH * 0.75);
+                    } else {
+                        ctx.fillStyle = "#f8fafc";
+                        ctx.strokeStyle = "#cbd5e1";
+                        ctx.lineWidth = 1.5;
+                        ctx.fillRect(cx, cy, cellW, cellH);
+                        ctx.strokeRect(cx, cy, cellW, cellH);
+
+                        ctx.fillStyle = "#64748b";
+                        ctx.textAlign = "center";
+                        ctx.font = "bold 17px Arial, sans-serif";
+                        ctx.fillText(`C.${idx + 1}`, cx + cellW / 2, cy + cellH * 0.44);
+                        ctx.font = "16px Arial, sans-serif";
+                        ctx.fillText("—", cx + cellW / 2, cy + cellH * 0.76);
+                    }
                 } else {
                     const isCorrect = item.chosen === item.answer;
                     const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Trống";
@@ -2055,80 +2108,33 @@
 
                     ctx.fillStyle = isCorrect ? "#dcfce7" : "#fee2e2";
                     ctx.strokeStyle = isCorrect ? "#16a34a" : "#dc2626";
-                    ctx.lineWidth = isCorrect ? 1.5 : 2;
+                    ctx.lineWidth = isCorrect ? 2 : 2.5;
                     ctx.fillRect(cx, cy, cellW, cellH);
                     ctx.strokeRect(cx, cy, cellW, cellH);
 
                     ctx.fillStyle = isCorrect ? "#14532d" : "#7f1d1d";
                     ctx.textAlign = "center";
-                    ctx.font = "bold 13px Arial, sans-serif";
-                    ctx.fillText(`C.${idx + 1} ${isCorrect ? "Đúng" : "Sai"}`, cx + cellW / 2, cy + 21);
-                    ctx.font = "bold 13px Arial, sans-serif";
-                    ctx.fillText(`HS:${chosenLabel}|ĐA:${correctLabel}`, cx + cellW / 2, cy + 43);
+                    ctx.font = "bold 17px Arial, sans-serif";
+                    ctx.fillText(`C.${idx + 1} ${isCorrect ? "Đúng" : "Sai"}`, cx + cellW / 2, cy + cellH * 0.40);
+                    ctx.font = "bold 15px Arial, sans-serif";
+                    ctx.fillText(`HS:${chosenLabel}|ĐA:${correctLabel}`, cx + cellW / 2, cy + cellH * 0.74);
                 }
             }
 
-            let cursorY = gridTop + gridSectionHeight + 18;
-            ctx.textAlign = "left";
-
-            for (const blk of renderedBlocks) {
-                if (blk.isEmptyNotice) {
-                    ctx.fillStyle = "#78350f";
-                    ctx.font = "italic 20px Arial, sans-serif";
-                    ctx.fillText(blk.lines[0], paddingX, cursorY + 24);
-                    cursorY += blk.height;
-                    continue;
-                }
-
-                ctx.fillStyle = blk.isCorrect ? "#f0fdf4" : "#fee2e2";
-                ctx.strokeStyle = blk.isCorrect ? "#86efac" : "#dc2626";
-                ctx.lineWidth = blk.isCorrect ? 1.5 : 2.5;
-                ctx.fillRect(paddingX, cursorY, contentWidth, blk.height);
-                ctx.strokeRect(paddingX, cursorY, contentWidth, blk.height);
-
-                let textY = cursorY + 28;
-                ctx.fillStyle = blk.isCorrect ? "#0f172a" : "#7f1d1d";
-                ctx.font = "bold 20px Arial, sans-serif";
-                for (const line of blk.qLines) {
-                    ctx.fillText(line, paddingX + 16, textY);
-                    textY += lineHeight;
-                }
-
-                textY += 4;
-                for (const optGrp of blk.optLineGroups) {
-                    if (optGrp.isAnswer) {
-                        ctx.fillStyle = "#15803d";
-                        ctx.font = "bold 18px Arial, sans-serif";
-                    } else if (optGrp.isChosen) {
-                        ctx.fillStyle = "#b91c1c";
-                        ctx.font = "bold 18px Arial, sans-serif";
-                    } else {
-                        ctx.fillStyle = "#334155";
-                        ctx.font = "18px Arial, sans-serif";
-                    }
-                    for (const line of optGrp.lines) {
-                        ctx.fillText(line, paddingX + 34, textY);
-                        textY += 25;
-                    }
-                }
-
-                cursorY += blk.height + 14;
-            }
-
-            cursorY += 24;
+            // Chữ ký đặt gần sát mép dưới trang A4
             ctx.fillStyle = "#0f172a";
             ctx.textAlign = "center";
-            ctx.font = "bold 20px Arial, sans-serif";
-            ctx.fillText("Thí sinh dự thi", paddingX + contentWidth * 0.25, cursorY);
-            ctx.fillText("Giáo viên coi/chấm thi", paddingX + contentWidth * 0.75, cursorY);
+            ctx.font = "bold 22px Arial, sans-serif";
+            ctx.fillText("Thí sinh dự thi", paddingX + contentWidth * 0.25, signTop + 26);
+            ctx.fillText("Giáo viên coi/chấm thi", paddingX + contentWidth * 0.75, signTop + 26);
 
-            ctx.font = "italic 18px Arial, sans-serif";
-            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.25, cursorY + 28);
-            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.75, cursorY + 28);
+            ctx.font = "italic 19px Arial, sans-serif";
+            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.25, signTop + 56);
+            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.75, signTop + 56);
 
-            ctx.font = "bold 20px Arial, sans-serif";
-            ctx.fillText(record.studentName || "", paddingX + contentWidth * 0.25, cursorY + 105);
-            ctx.fillText("........................................", paddingX + contentWidth * 0.75, cursorY + 105);
+            ctx.font = "bold 22px Arial, sans-serif";
+            ctx.fillText(record.studentName || "", paddingX + contentWidth * 0.25, signTop + 150);
+            ctx.fillText("........................................", paddingX + contentWidth * 0.75, signTop + 150);
 
             return canvas;
         }
