@@ -32,8 +32,9 @@
             </p>
             <div class="bg-black/40 rounded-2xl p-4 text-left text-sm space-y-1.5 border border-red-400/40">
                 <div><strong>Thí sinh:</strong> <span id="cheat-student-info">---</span></div>
+                <div><strong>Thiết bị bị khóa:</strong> <span id="cheat-device-info" class="text-red-200 font-semibold">---</span></div>
                 <div><strong>Kết quả ghi nhận:</strong> <span class="text-yellow-300 font-bold">0.0 điểm (ĐÌNH CHỈ & HỦY BÀI TỨC THÌ)</span></div>
-                <div><strong>Trạng thái báo cáo:</strong> <span class="text-emerald-300 font-semibold">Đã gửi cảnh báo khẩn cấp tới Giám thị & Hội đồng thi!</span></div>
+                <div><strong>Trạng thái báo cáo:</strong> <span class="text-emerald-300 font-semibold">Đã khóa thiết bị & gửi cảnh báo tới Giám thị!</span></div>
             </div>
             <button type="button" onclick="exitLockedExamToHome()" class="w-full py-3 rounded-xl bg-white text-red-900 font-extrabold text-sm hover:bg-red-100 transition">
                 Quay Về Màn Hình Chính
@@ -83,13 +84,31 @@
 
         <!-- ==================== 1. KHU VỰC HỌC SINH ==================== -->
         <section id="view-student" class="space-y-6">
+            <!-- BANNER THIẾT BỊ ĐÃ BỊ KHÓA DO GIAN LẬN -->
+            <div id="device-lock-banner" class="hidden max-w-2xl mx-auto bg-red-950 text-white rounded-3xl shadow-xl border-2 border-red-400 p-6 space-y-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-11 h-11 rounded-full bg-red-600 flex items-center justify-center text-xl font-black shrink-0">🔒</div>
+                    <div>
+                        <div class="text-xs uppercase tracking-wider text-red-300 font-extrabold">Thiết bị đã bị khóa thi lại</div>
+                        <h2 class="text-lg sm:text-xl font-extrabold">Không thể vào phòng thi trên thiết bị này</h2>
+                    </div>
+                </div>
+                <p id="device-lock-reason" class="text-sm text-red-100"></p>
+                <div id="device-lock-meta" class="text-xs font-mono bg-black/40 rounded-2xl p-3.5 border border-red-400/30 space-y-1 text-red-100"></div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <button type="button" onclick="checkCurrentDeviceLock(true)" class="px-4 py-2.5 rounded-xl bg-white text-red-900 font-extrabold text-xs hover:bg-red-100">
+                        Kiểm Tra Lại Trạng Thái Mở Khóa
+                    </button>
+                </div>
+            </div>
+
             <!-- FORM ĐĂNG NHẬP VÀO THI -->
             <div id="student-login-card" class="max-w-2xl mx-auto bg-white rounded-3xl shadow-md border border-slate-200 p-6 sm:p-8 space-y-5">
                 <div class="border-b border-slate-100 pb-4">
                     <span class="inline-block px-3 py-1 rounded-full bg-blue-100 text-blue-800 text-xs font-bold mb-2">CỔNG DỰ THI TRỰC TUYẾN</span>
                     <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Thông Tin Thí Sinh Dự Thi</h2>
                     <div class="mt-2 p-3 rounded-2xl bg-red-50 border border-red-200 text-xs sm:text-sm text-red-900">
-                        <strong>Quy chế chống gian lận nghiêm ngặt:</strong> Khi bấm <strong>Bắt Đầu Làm Bài</strong>, hệ thống bật <strong>Toàn màn hình & Giám sát liên tục</strong>. Nếu thí sinh thoát toàn màn hình, chuyển tab hoặc mở ứng dụng khác, bài thi sẽ <strong>kết thúc & hủy ngay lập tức (0.0 điểm)</strong> và báo động về máy Giám thị / Hội đồng thi.
+                        <strong>Quy chế chống gian lận nghiêm ngặt:</strong> Khi bấm <strong>Bắt Đầu Làm Bài</strong>, hệ thống bật <strong>Toàn màn hình & Giám sát liên tục</strong>. Nếu thí sinh thoát toàn màn hình, chuyển tab hoặc mở ứng dụng khác, bài thi sẽ <strong>kết thúc & hủy ngay lập tức (0.0 điểm)</strong>, khóa cấu hình thiết bị này không cho thi lại cho đến khi giáo viên mở khóa và báo động về máy Giám thị.
                     </div>
                 </div>
 
@@ -139,6 +158,12 @@
                         <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Ngân hàng đề hiện có</label>
                         <div id="stu-bank-status" class="px-4 py-3 rounded-xl bg-blue-50 border border-blue-200 text-xs sm:text-sm font-bold text-blue-900">
                             Đang tải ngân hàng đề...
+                        </div>
+                    </div>
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Nhận dạng thiết bị dự thi</label>
+                        <div id="stu-device-summary" class="px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700">
+                            Đang nhận dạng cấu hình thiết bị...
                         </div>
                     </div>
                 </div>
@@ -268,7 +293,7 @@
             <div id="supervisor-alert-box" class="hidden bg-red-600 text-white rounded-2xl p-4 shadow-xl border-2 border-red-300 space-y-2">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="font-extrabold text-sm sm:text-base flex items-center gap-2">
-                        <span>🚨 CẢNH BÁO GIAN LẬN HỘI ĐỒNG THI (ĐÃ HỦY BÀI TỨC THÌ)</span>
+                        <span>🚨 CẢNH BÁO GIAN LẬN HỘI ĐỒNG THI (ĐÃ HỦY BÀI & KHÓA THIẾT BỊ)</span>
                     </div>
                     <div class="flex flex-wrap gap-2">
                         <button type="button" onclick="playAlarmBeep()" class="px-3 py-1 rounded-lg bg-yellow-300 text-slate-950 font-bold text-xs hover:bg-yellow-200">
@@ -296,6 +321,9 @@
             <div class="flex flex-wrap gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-sm">
                 <button type="button" onclick="switchTeacherTab('records')" id="tbtn-records" class="px-4 py-2.5 rounded-xl bg-indigo-700 text-white font-bold text-xs sm:text-sm">
                     Kho Phiếu Chấm & Bảng Điểm
+                </button>
+                <button type="button" onclick="switchTeacherTab('locks')" id="tbtn-locks" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm">
+                    Khóa Thiết Bị Gian Lận
                 </button>
                 <button type="button" onclick="switchTeacherTab('bank')" id="tbtn-bank" class="px-4 py-2.5 rounded-xl bg-slate-100 text-slate-800 font-bold text-xs sm:text-sm">
                     Ngân Hàng Câu Hỏi
@@ -362,6 +390,61 @@
                         </thead>
                         <tbody id="records-table-body" class="divide-y divide-slate-200"></tbody>
                     </table>
+                </div>
+            </div>
+
+            <!-- TAB 1B: KHÓA THIẾT BỊ GIAN LẬN -->
+            <div id="ttab-locks" class="hidden bg-white rounded-2xl border border-slate-200 p-5 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-extrabold text-slate-900 text-lg">Danh Sách Máy Tính / Điện Thoại Đã Bị Khóa Do Gian Lận</h3>
+                        <p class="text-xs text-slate-500">Tự nhận dạng cấu hình & tên thiết bị. Thí sinh không thể thi lại trên thiết bị này cho đến khi giáo viên bấm <strong>Mở Khóa Cho Thi Lại</strong>.</p>
+                    </div>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" onclick="fetchRegisteredDevicesFromCloud(true)" class="px-3.5 py-2 rounded-xl bg-slate-800 text-white font-bold text-xs hover:bg-slate-700">
+                            Tải Máy Đã Vào Thi
+                        </button>
+                        <button type="button" onclick="fetchDeviceLocksFromCloud(true)" class="px-3.5 py-2 rounded-xl bg-blue-600 text-white font-bold text-xs hover:bg-blue-700">
+                            Tải Danh Sách Khóa
+                        </button>
+                    </div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table class="w-full text-left text-xs sm:text-sm">
+                        <thead class="bg-slate-100 text-slate-700 uppercase text-xs">
+                            <tr>
+                                <th class="p-3">Thí sinh / Lớp</th>
+                                <th class="p-3">Loại & Cấu hình / Tên thiết bị</th>
+                                <th class="p-3">Mã vân tay</th>
+                                <th class="p-3">Lý do khóa</th>
+                                <th class="p-3">Thời gian</th>
+                                <th class="p-3 text-right">Mở khóa</th>
+                            </tr>
+                        </thead>
+                        <tbody id="device-locks-tbody" class="divide-y divide-slate-200"></tbody>
+                    </table>
+                </div>
+
+                <div class="pt-3 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h4 class="font-extrabold text-slate-900 text-sm sm:text-base">Danh Sách Thiết Bị Đã Mở Chương Trình Thi (Tự Ghi Nhận Trên Máy GV)</h4>
+                        <span id="registered-devices-count" class="text-xs font-bold text-slate-500">0 thiết bị</span>
+                    </div>
+                    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                        <table class="w-full text-left text-xs sm:text-sm">
+                            <thead class="bg-slate-50 text-slate-700 uppercase text-xs">
+                                <tr>
+                                    <th class="p-3">Thí sinh / Lớp / Năm học</th>
+                                    <th class="p-3">Loại máy & Cấu hình</th>
+                                    <th class="p-3">Mã vân tay</th>
+                                    <th class="p-3">Sự kiện</th>
+                                    <th class="p-3">Lần cập nhật cuối</th>
+                                </tr>
+                            </thead>
+                            <tbody id="registered-devices-tbody" class="divide-y divide-slate-200"></tbody>
+                        </table>
+                    </div>
                 </div>
             </div>
 
@@ -523,6 +606,8 @@
         const STORAGE_KEY_PENDING_SYNC = "hdtn_pending_sync_v1";
         const STORAGE_KEY_CLOUD_URL = "hdtn_cloud_endpoint_v1";
         const STORAGE_KEY_ALERTS = "hdtn_cheat_alerts_v1";
+        const STORAGE_KEY_DEVICE_LOCKS = "hdtn_device_locks_v1";
+        const STORAGE_KEY_DEVICES_LOG = "hdtn_devices_log_v1";
 
         const SUBJECT_NAME = "Hoạt động trải nghiệm, hướng nghiệp";
         const TEACHER_NAME = "Nguyễn Giang Nam";
@@ -546,6 +631,10 @@
         let supervisorAlertsCache = [];
         let supervisorKnownIds = new Set();
         let supervisorInitialized = false;
+        let cachedDeviceProfile = null;
+        let deviceLocksCache = {};
+        let registeredDevicesCache = {};
+        let lastDevicePresenceSentAt = 0;
 
         function safeJsonParse(raw, fallback) {
             try {
@@ -580,6 +669,370 @@
 
         function getServerBaseUrl() {
             return window.location.origin;
+        }
+
+        /* ==================== NHẬN DẠNG CẤU HÌNH & KHÓA THIẾT BỊ ==================== */
+        function fnv1aHash(str) {
+            let h = 0x811c9dc5;
+            for (let i = 0; i < str.length; i++) {
+                h ^= str.charCodeAt(i);
+                h = Math.imul(h, 0x01000193);
+            }
+            return (h >>> 0).toString(16).toUpperCase().padStart(8, "0");
+        }
+
+        function getWebGLInfo() {
+            try {
+                const c = document.createElement("canvas");
+                const gl = c.getContext("webgl") || c.getContext("experimental-webgl");
+                if (!gl) return { vendor: "", renderer: "" };
+                const dbg = gl.getExtension("WEBGL_debug_renderer_info");
+                return {
+                    vendor: dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : "",
+                    renderer: dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : ""
+                };
+            } catch (e) {
+                return { vendor: "", renderer: "" };
+            }
+        }
+
+        function detectDeviceProfile() {
+            if (cachedDeviceProfile) return cachedDeviceProfile;
+            const ua = navigator.userAgent || "";
+            const isMobile = /Android|iPhone|iPad|iPod|Mobile|webOS|BlackBerry|IEMobile|Opera Mini/i.test(ua) || (navigator.maxTouchPoints > 1 && /Mac|Linux|Android/i.test(ua));
+            const deviceType = /iPad|Tablet/i.test(ua) ? "Máy tính bảng" : (isMobile ? "Điện thoại" : "Máy tính");
+
+            let modelName = "PC / Laptop";
+            const androidMatch = ua.match(/Android[^;)]*;\s*([^;)]+)\s+Build/i);
+            if (/iPhone/i.test(ua)) modelName = "iPhone";
+            else if (/iPad/i.test(ua)) modelName = "iPad";
+            else if (androidMatch && androidMatch[1]) modelName = androidMatch[1].trim();
+            else if (/Windows NT 10\.0|Windows NT 11\.0/i.test(ua)) modelName = "Windows PC";
+            else if (/Mac OS X/i.test(ua)) modelName = "Mac";
+            else if (/CrOS/i.test(ua)) modelName = "Chromebook";
+            else if (/Linux/i.test(ua)) modelName = "Linux PC";
+
+            const gl = getWebGLInfo();
+            const gpuClean = (gl.renderer || "").replace(/ANGLE \(([^)]+)\)/i, "$1").trim();
+            const cores = navigator.hardwareConcurrency || "?";
+            const mem = navigator.deviceMemory ? `${navigator.deviceMemory}GB RAM` : "";
+            const screenRes = `${screen.width}x${screen.height}@${window.devicePixelRatio || 1}x`;
+            const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+            const lang = navigator.language || "";
+            const platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+
+            const rawSig = [platform, cores, mem, screenRes, tz, lang, gl.vendor, gl.renderer].join("|");
+            const fingerprint = "DEV_" + fnv1aHash(rawSig) + "_" + fnv1aHash(ua + "|" + rawSig).slice(0, 6);
+
+            const specParts = [
+                `${deviceType} (${modelName})`,
+                gpuClean ? `GPU: ${gpuClean}` : "",
+                `CPU: ${cores} luồng`,
+                mem,
+                screenRes
+            ].filter(Boolean);
+
+            cachedDeviceProfile = {
+                fingerprint,
+                deviceType,
+                modelName,
+                platform,
+                cores,
+                memory: navigator.deviceMemory || null,
+                screenRes,
+                gpu: gpuClean || "Không công bố",
+                timezone: tz,
+                language: lang,
+                summary: specParts.join(" • ")
+            };
+            return cachedDeviceProfile;
+        }
+
+        function renderStudentDeviceSummary() {
+            const el = document.getElementById("stu-device-summary");
+            if (!el) return;
+            const dev = detectDeviceProfile();
+            el.textContent = `${dev.summary} • Mã: ${dev.fingerprint}`;
+        }
+
+        function getLocalDeviceLocks() {
+            return safeJsonParse(localStorage.getItem(STORAGE_KEY_DEVICE_LOCKS), {});
+        }
+
+        function saveLocalDeviceLocks(locks) {
+            localStorage.setItem(STORAGE_KEY_DEVICE_LOCKS, JSON.stringify(locks || {}));
+        }
+
+        function getLocalDevicesLog() {
+            return safeJsonParse(localStorage.getItem(STORAGE_KEY_DEVICES_LOG), {});
+        }
+
+        function saveLocalDevicesLog(devices) {
+            localStorage.setItem(STORAGE_KEY_DEVICES_LOG, JSON.stringify(devices || {}));
+        }
+
+        async function registerStudentDevicePresence(eventLabel = "Mở chương trình thi", force = false) {
+            const dev = detectDeviceProfile();
+            const now = Date.now();
+            if (!force && now - lastDevicePresenceSentAt < 15000) return;
+            lastDevicePresenceSentAt = now;
+
+            const studentName = (document.getElementById("stu-name")?.value || "").trim() || "(Chưa nhập tên)";
+            const schoolYear = document.getElementById("stu-schoolyear")?.value || DEFAULT_SCHOOL_YEAR;
+            const grade = document.getElementById("stu-grade")?.value || "10";
+            const studentClass = document.getElementById("stu-class")?.value || `${grade}A`;
+            const semester = document.getElementById("stu-semester")?.value || "GK1";
+
+            const prev = getLocalDevicesLog()[dev.fingerprint] || {};
+            const entry = {
+                fingerprint: dev.fingerprint,
+                studentName: studentName !== "(Chưa nhập tên)" ? studentName : (prev.studentName || studentName),
+                studentClass,
+                schoolYear,
+                grade,
+                semester,
+                deviceType: dev.deviceType,
+                modelName: dev.modelName,
+                summary: dev.summary,
+                eventLabel,
+                firstSeenAt: prev.firstSeenAt || new Date(now).toLocaleString("vi-VN"),
+                lastSeenAt: new Date(now).toLocaleString("vi-VN"),
+                timestamp: now
+            };
+
+            const localMap = getLocalDevicesLog();
+            localMap[dev.fingerprint] = entry;
+            saveLocalDevicesLog(localMap);
+            registeredDevicesCache = localMap;
+
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                fetch(`${cloudBase}/hdtn_devices/${dev.fingerprint}.json`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(entry)
+                }).catch(() => {});
+            }
+
+            if (isLocalServerCapable()) {
+                fetch(`${getServerBaseUrl()}/api/devices`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(entry)
+                }).catch(() => {});
+            }
+        }
+
+        async function fetchRegisteredDevicesFromCloud(renderTable = false) {
+            const merged = { ...getLocalDevicesLog() };
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                try {
+                    const res = await fetch(`${cloudBase}/hdtn_devices.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && typeof data === "object") {
+                            Object.entries(data).forEach(([k, v]) => {
+                                if (v && typeof v === "object") merged[k] = { fingerprint: k, ...v };
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            if (isLocalServerCapable()) {
+                try {
+                    const resSrv = await fetch(`${getServerBaseUrl()}/api/devices`, { cache: "no-store", signal: AbortSignal.timeout(2000) });
+                    if (resSrv.ok) {
+                        const json = await resSrv.json();
+                        if (json && Array.isArray(json.data)) {
+                            json.data.forEach(item => {
+                                if (item && item.fingerprint) merged[item.fingerprint] = item;
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+
+            registeredDevicesCache = merged;
+            saveLocalDevicesLog(merged);
+            if (renderTable) renderRegisteredDevicesTable();
+            return merged;
+        }
+
+        function renderRegisteredDevicesTable() {
+            const tbody = document.getElementById("registered-devices-tbody");
+            const badge = document.getElementById("registered-devices-count");
+            if (!tbody) return;
+
+            const entries = Object.values(registeredDevicesCache || {})
+                .filter(Boolean)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            if (badge) badge.textContent = `${entries.length} thiết bị`;
+
+            if (!entries.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500">Chưa ghi nhận thiết bị nào mở chương trình thi.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = entries.map(item => {
+                const isLocked = Boolean(deviceLocksCache[item.fingerprint] && deviceLocksCache[item.fingerprint].locked !== false);
+                return `
+                    <tr class="hover:bg-slate-50">
+                        <td class="p-3 font-bold text-slate-900">
+                            <div>${item.studentName || "(Chưa nhập tên)"}</div>
+                            <div class="text-xs text-slate-500">Lớp ${item.studentClass || "---"} • NH ${item.schoolYear || DEFAULT_SCHOOL_YEAR}</div>
+                        </td>
+                        <td class="p-3 text-xs font-medium text-slate-700">${item.summary || `${item.deviceType || "Thiết bị"} (${item.modelName || ""})`}</td>
+                        <td class="p-3 font-mono text-xs font-bold ${isLocked ? "text-red-700" : "text-indigo-700"}">${item.fingerprint}</td>
+                        <td class="p-3 text-xs">
+                            <span class="px-2 py-0.5 rounded-full font-bold ${isLocked ? "bg-red-100 text-red-800" : "bg-blue-100 text-blue-800"}">
+                                ${isLocked ? "Đang bị khóa" : (item.eventLabel || "Đã mở thi")}
+                            </span>
+                        </td>
+                        <td class="p-3 text-xs font-mono text-slate-500">${item.lastSeenAt || item.firstSeenAt || "---"}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        async function fetchDeviceLocksFromCloud(renderTable = false) {
+            const merged = { ...getLocalDeviceLocks() };
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                try {
+                    const res = await fetch(`${cloudBase}/hdtn_device_locks.json`, { cache: "no-store", signal: AbortSignal.timeout(4000) });
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && typeof data === "object") {
+                            Object.entries(data).forEach(([k, v]) => {
+                                if (v && v.locked !== false) merged[k] = v;
+                            });
+                        }
+                    }
+                } catch (e) {}
+            }
+            deviceLocksCache = merged;
+            saveLocalDeviceLocks(merged);
+            if (renderTable) {
+                renderDeviceLocksTable();
+                renderRegisteredDevicesTable();
+            }
+            return merged;
+        }
+
+        async function lockCurrentDeviceOnCheat(alertObj) {
+            const dev = detectDeviceProfile();
+            const lockEntry = {
+                fingerprint: dev.fingerprint,
+                locked: true,
+                studentName: alertObj.studentName,
+                studentClass: alertObj.studentClass,
+                schoolYear: alertObj.schoolYear || DEFAULT_SCHOOL_YEAR,
+                examCode: alertObj.examCode,
+                reason: alertObj.reason,
+                time: alertObj.time,
+                timestamp: alertObj.timestamp || Date.now(),
+                deviceType: dev.deviceType,
+                modelName: dev.modelName,
+                summary: dev.summary
+            };
+
+            const locks = getLocalDeviceLocks();
+            locks[dev.fingerprint] = lockEntry;
+            saveLocalDeviceLocks(locks);
+            deviceLocksCache = locks;
+
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                await fetch(`${cloudBase}/hdtn_device_locks/${dev.fingerprint}.json`, {
+                    method: "PUT",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(lockEntry)
+                }).catch(() => {});
+            }
+            return lockEntry;
+        }
+
+        async function unlockDeviceByFingerprint(fingerprint) {
+            const locks = getLocalDeviceLocks();
+            delete locks[fingerprint];
+            saveLocalDeviceLocks(locks);
+            delete deviceLocksCache[fingerprint];
+
+            const cloudBase = getCloudBaseUrl();
+            if (cloudBase) {
+                await fetch(`${cloudBase}/hdtn_device_locks/${fingerprint}.json`, {
+                    method: "DELETE"
+                }).catch(() => {});
+            }
+            renderDeviceLocksTable();
+            await checkCurrentDeviceLock(false);
+            showToast(`Đã mở khóa thiết bị ${fingerprint} cho thi lại!`);
+        }
+
+        function renderDeviceLocksTable() {
+            const tbody = document.getElementById("device-locks-tbody");
+            if (!tbody) return;
+            const entries = Object.values(deviceLocksCache || {})
+                .filter(item => item && item.locked !== false)
+                .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+
+            if (!entries.length) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500">Hiện không có thiết bị nào bị khóa.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = entries.map(item => `
+                <tr class="hover:bg-slate-50">
+                    <td class="p-3 font-bold text-slate-900">
+                        <div>${item.studentName || "---"}</div>
+                        <div class="text-xs text-slate-500">Lớp ${item.studentClass || "---"} • NH ${item.schoolYear || DEFAULT_SCHOOL_YEAR}</div>
+                    </td>
+                    <td class="p-3 text-xs font-medium text-slate-700">${item.summary || `${item.deviceType || "Thiết bị"} (${item.modelName || ""})`}</td>
+                    <td class="p-3 font-mono text-xs text-red-700 font-bold">${item.fingerprint}</td>
+                    <td class="p-3 text-xs font-semibold text-red-700">${item.reason || "Gian lận"}</td>
+                    <td class="p-3 text-xs font-mono text-slate-500">${item.time || ""}</td>
+                    <td class="p-3 text-right">
+                        <button type="button" onclick="unlockDeviceByFingerprint('${String(item.fingerprint).replace(/'/g, "\\'")}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+                            Mở Khóa Cho Thi Lại
+                        </button>
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        async function checkCurrentDeviceLock(notifyIfUnlocked = false) {
+            const dev = detectDeviceProfile();
+            const locks = await fetchDeviceLocksFromCloud(false);
+            const lockInfo = locks[dev.fingerprint];
+            const banner = document.getElementById("device-lock-banner");
+            const loginCard = document.getElementById("student-login-card");
+            const startBtn = document.getElementById("start-exam-btn");
+
+            if (lockInfo && lockInfo.locked !== false) {
+                if (banner) banner.classList.remove("hidden");
+                if (loginCard) loginCard.classList.add("opacity-60", "pointer-events-none");
+                if (startBtn) startBtn.disabled = true;
+                const reasonEl = document.getElementById("device-lock-reason");
+                const metaEl = document.getElementById("device-lock-meta");
+                if (reasonEl) reasonEl.textContent = `Lý do khóa: ${lockInfo.reason || "Vi phạm quy chế thi"} (Thí sinh ghi nhận: ${lockInfo.studentName || "---"} - Lớp ${lockInfo.studentClass || "---"}).`;
+                if (metaEl) {
+                    metaEl.innerHTML = `
+                        <div>Thiết bị: ${lockInfo.summary || dev.summary}</div>
+                        <div>Mã vân tay: ${dev.fingerprint}</div>
+                        <div>Thời điểm khóa: ${lockInfo.time || "---"}</div>
+                    `;
+                }
+                return lockInfo;
+            } else {
+                if (banner) banner.classList.add("hidden");
+                if (loginCard) loginCard.classList.remove("opacity-60", "pointer-events-none");
+                if (startBtn) startBtn.disabled = false;
+                if (notifyIfUnlocked) showToast("Thiết bị đã được giáo viên mở khóa, có thể vào thi lại!");
+                return null;
+            }
         }
 
         function updateClassOptions() {
@@ -846,6 +1299,7 @@
             showToast("Đã lưu cấu hình đám mây giangnam146-8081e!");
             fetchRecordsFromCloudAndServer(true);
             syncBankFromCloudAndServer(false);
+            fetchDeviceLocksFromCloud(true);
         }
 
         /* ==================== HỆ THỐNG CHỐNG GIAN LẬN & BÁO ĐỘNG GIÁM THỊ ==================== */
@@ -870,6 +1324,7 @@
             activeExamSession.terminated = true;
             clearInterval(examTimerInterval);
 
+            const dev = detectDeviceProfile();
             const nowStr = new Date().toLocaleString("vi-VN");
             const alertObj = {
                 id: "ALERT_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
@@ -879,6 +1334,10 @@
                 grade: activeExamSession.grade,
                 semester: activeExamSession.semester,
                 examCode: activeExamSession.examCode,
+                deviceFingerprint: dev.fingerprint,
+                deviceType: dev.deviceType,
+                deviceModel: dev.modelName,
+                deviceSummary: dev.summary,
                 reason: reason,
                 time: nowStr,
                 timestamp: Date.now()
@@ -887,6 +1346,8 @@
             const localAlerts = safeJsonParse(localStorage.getItem(STORAGE_KEY_ALERTS), []);
             localAlerts.unshift(alertObj);
             localStorage.setItem(STORAGE_KEY_ALERTS, JSON.stringify(localAlerts.slice(0, 100)));
+
+            await lockCurrentDeviceOnCheat(alertObj);
 
             const cloudBase = getCloudBaseUrl();
             if (cloudBase) {
@@ -912,6 +1373,8 @@
                 grade: activeExamSession.grade,
                 semester: activeExamSession.semester,
                 examCode: activeExamSession.examCode,
+                deviceFingerprint: dev.fingerprint,
+                deviceSummary: dev.summary,
                 score: 0,
                 correctCount: 0,
                 totalQuestions: activeExamSession.questions.length,
@@ -939,17 +1402,19 @@
             document.getElementById("cheat-reason-text").textContent = `Lý do vi phạm: ${reason}`;
             document.getElementById("cheat-student-info").textContent =
                 `${activeExamSession.studentName} - Lớp ${activeExamSession.studentClass} - Năm học ${activeExamSession.schoolYear || DEFAULT_SCHOOL_YEAR} (Mã đề ${activeExamSession.examCode})`;
+            document.getElementById("cheat-device-info").textContent = `${dev.summary} (${dev.fingerprint})`;
             document.getElementById("cheat-lock-overlay").classList.remove("hidden");
             document.getElementById("student-exam-room").classList.add("hidden");
         }
 
-        function exitLockedExamToHome() {
+        async function exitLockedExamToHome() {
             activeExamSession = null;
             document.getElementById("cheat-lock-overlay").classList.add("hidden");
             document.getElementById("student-login-card").classList.remove("hidden");
             if (document.fullscreenElement) {
                 document.exitFullscreen().catch(() => {});
             }
+            await checkCurrentDeviceLock(false);
         }
 
         document.addEventListener("visibilitychange", () => {
@@ -1038,7 +1503,7 @@
                 box.classList.remove("hidden");
                 listEl.innerHTML = alerts.slice(0, 20).map(a => `
                     <div class="bg-red-950/75 px-3 py-2 rounded-xl border border-red-300/40 flex flex-wrap justify-between gap-2">
-                        <span><strong>${a.studentName}</strong> (Lớp ${a.studentClass} • NH ${a.schoolYear || DEFAULT_SCHOOL_YEAR} • Đề ${a.examCode}): ${a.reason}</span>
+                        <span><strong>${a.studentName}</strong> (Lớp ${a.studentClass} • NH ${a.schoolYear || DEFAULT_SCHOOL_YEAR} • Đề ${a.examCode}): ${a.reason}${a.deviceSummary ? ` — <em>${a.deviceSummary}</em>` : ""}</span>
                         <span class="text-yellow-200 font-mono text-xs">${a.time}</span>
                     </div>
                 `).join("");
@@ -1078,7 +1543,7 @@
         }
 
         function downloadSupervisorAlertsCsv() {
-            const rows = [["Ho Ten", "Lop", "Nam Hoc", "Ma De", "Ky Thi", "Ly Do Huy Bai", "Thoi Gian"]];
+            const rows = [["Ho Ten", "Lop", "Nam Hoc", "Ma De", "Ky Thi", "Thiet Bi", "Ma Van Tay", "Ly Do Huy Bai", "Thoi Gian"]];
             supervisorAlertsCache.forEach(a => {
                 rows.push([
                     `"${(a.studentName || "").replace(/"/g, '""')}"`,
@@ -1086,6 +1551,8 @@
                     a.schoolYear || DEFAULT_SCHOOL_YEAR,
                     a.examCode || "",
                     a.semester || "",
+                    `"${(a.deviceSummary || "").replace(/"/g, '""')}"`,
+                    a.deviceFingerprint || "",
                     `"${(a.reason || "").replace(/"/g, '""')}"`,
                     `"${a.time || ""}"`
                 ]);
@@ -1195,6 +1662,12 @@
         }
 
         async function startStudentExam() {
+            const lockInfo = await checkCurrentDeviceLock(false);
+            if (lockInfo && lockInfo.locked !== false) {
+                showToast("Thiết bị này đã bị khóa do gian lận! Chờ giáo viên mở khóa để thi lại.");
+                return;
+            }
+
             const name = (document.getElementById("stu-name")?.value || "").trim();
             const schoolYear = document.getElementById("stu-schoolyear")?.value || DEFAULT_SCHOOL_YEAR;
             const grade = document.getElementById("stu-grade")?.value || "10";
@@ -1212,6 +1685,7 @@
                 startBtn.textContent = "Đang tải đề từ đám mây giangnam146-8081e...";
             }
 
+            await registerStudentDevicePresence("Bắt đầu làm bài", true);
             await syncBankFromCloudAndServer(false);
 
             if (startBtn) {
@@ -1350,6 +1824,7 @@
             const total = activeExamSession.questions.length || 1;
             const score = Number(((correct / total) * 10).toFixed(2));
             const nowStr = new Date().toLocaleString("vi-VN");
+            const dev = detectDeviceProfile();
 
             const record = {
                 id: activeExamSession.sessionId,
@@ -1359,6 +1834,8 @@
                 grade: activeExamSession.grade,
                 semester: activeExamSession.semester,
                 examCode: activeExamSession.examCode,
+                deviceFingerprint: dev.fingerprint,
+                deviceSummary: dev.summary,
                 score,
                 correctCount: correct,
                 totalQuestions: total,
@@ -1430,10 +1907,12 @@
             showToast("Đã sao chép mã nộp bài!");
         }
 
-        function resetStudentToLogin() {
+        async function resetStudentToLogin() {
             document.getElementById("student-result-card").classList.add("hidden");
             document.getElementById("student-login-card").classList.remove("hidden");
             updateStudentAvailableBankInfo();
+            renderStudentDeviceSummary();
+            await checkCurrentDeviceLock(false);
         }
 
         /* ==================== QUẢN LÝ GIÁO VIÊN ==================== */
@@ -1448,6 +1927,7 @@
                 if (view === "student") {
                     stuBtn.className = "px-4 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-sm shadow hover:bg-blue-50 transition";
                     teaBtn.className = "px-4 py-2.5 rounded-xl bg-blue-700/80 text-white font-bold text-sm border border-blue-400/40 hover:bg-blue-600 transition";
+                    checkCurrentDeviceLock(false);
                 } else {
                     teaBtn.className = "px-4 py-2.5 rounded-xl bg-white text-blue-900 font-bold text-sm shadow hover:bg-blue-50 transition";
                     stuBtn.className = "px-4 py-2.5 rounded-xl bg-blue-700/80 text-white font-bold text-sm border border-blue-400/40 hover:bg-blue-600 transition";
@@ -1457,12 +1937,16 @@
             if (view === "teacher-panel") {
                 fetchRecordsFromCloudAndServer(false);
                 syncBankFromCloudAndServer(false);
+                fetchDeviceLocksFromCloud(true);
+                fetchRegisteredDevicesFromCloud(true);
                 pollSupervisorAlerts();
                 startSupervisorSSEStream();
                 clearInterval(supervisorPollInterval);
                 supervisorPollInterval = setInterval(() => {
                     pollSupervisorAlerts();
                     fetchRecordsFromCloudAndServer(false);
+                    fetchDeviceLocksFromCloud(false);
+                    fetchRegisteredDevicesFromCloud(false);
                 }, 3000);
             } else {
                 clearInterval(supervisorPollInterval);
@@ -1486,7 +1970,7 @@
         }
 
         function switchTeacherTab(tab) {
-            ["records", "bank", "word", "qr"].forEach(t => {
+            ["records", "locks", "bank", "word", "qr"].forEach(t => {
                 document.getElementById(`ttab-${t}`).classList.toggle("hidden", t !== tab);
                 const btn = document.getElementById(`tbtn-${t}`);
                 if (btn) {
@@ -1498,720 +1982,9 @@
             if (tab === "qr") renderTeacherQR();
             if (tab === "bank") renderBankPreview();
             if (tab === "records") renderRecordsTable();
-        }
-
-        function formatCompactAnswerStripHtml(details, maxPreview = 12) {
-            const labels = ["A", "B", "C", "D"];
-            if (!Array.isArray(details) || !details.length) {
-                return `<span class="text-slate-400 italic text-xs">Chưa có chi tiết câu</span>`;
-            }
-            const badges = details.slice(0, maxPreview).map((item, idx) => {
-                const isCorrect = item.chosen === item.answer;
-                const chosen = item.chosen >= 0 ? labels[item.chosen] : "–";
-                const ans = labels[item.answer] || "A";
-                return `<span class="inline-block px-1.5 py-0.5 rounded font-mono text-[11px] font-bold border ${
-                    isCorrect
-                        ? "bg-emerald-50 border-emerald-300 text-emerald-800"
-                        : "bg-red-100 border-red-400 text-red-800"
-                }">${idx + 1}:${chosen}/${ans}</span>`;
-            }).join(" ");
-            const more = details.length > maxPreview
-                ? ` <span class="text-[11px] font-bold text-indigo-700">+${details.length - maxPreview} câu...</span>`
-                : "";
-            return `<div class="flex flex-wrap gap-1 max-w-xs">${badges}${more}</div>`;
-        }
-
-        function renderRecordsTable() {
-            const tbody = document.getElementById("records-table-body");
-            if (!tbody) return;
-            const yearFilter = document.getElementById("records-year-filter")?.value || "ALL";
-            const allRecords = getExamRecords();
-            const records = yearFilter === "ALL"
-                ? allRecords
-                : allRecords.filter(r => (r.schoolYear || DEFAULT_SCHOOL_YEAR) === yearFilter);
-
-            if (!records.length) {
-                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-500">Chưa có phiếu chấm nào trong mục đã chọn.</td></tr>`;
-                return;
-            }
-
-            tbody.innerHTML = records.map(r => {
-                const statusBadge = r.cheated
-                    ? `<span class="px-2.5 py-1 rounded-full bg-red-100 text-red-800 font-bold text-xs">${r.status || "Bị hủy"}</span>`
-                    : `<span class="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs">${r.status || "Hợp lệ"}</span>`;
-                const scoreClass = r.cheated || Number(r.score) === 0 ? "text-red-600 font-black" : "text-blue-700 font-extrabold";
-                return `
-                    <tr class="hover:bg-slate-50 align-top">
-                        <td class="p-3 font-bold text-slate-900">
-                            <div>${r.studentName || "---"}</div>
-                            ${r.teacherComment ? `<div class="text-[11px] font-medium text-indigo-700 mt-0.5">NX: ${r.teacherComment}</div>` : ""}
-                        </td>
-                        <td class="p-3 font-semibold">${r.studentClass || "---"}</td>
-                        <td class="p-3 text-xs font-semibold text-slate-700">${r.schoolYear || DEFAULT_SCHOOL_YEAR}</td>
-                        <td class="p-3 text-xs">
-                            <div class="font-bold">${SEMESTER_LABELS[r.semester] || r.semester || "---"}</div>
-                            <div class="font-mono text-slate-500">Mã đề: ${r.examCode || "---"}</div>
-                        </td>
-                        <td class="p-3 ${scoreClass}">${Number(r.score || 0).toFixed(2)}</td>
-                        <td class="p-3">${formatCompactAnswerStripHtml(r.details, 10)}</td>
-                        <td class="p-3">${statusBadge}</td>
-                        <td class="p-3 text-right whitespace-nowrap space-x-1">
-                            <button type="button" onclick="openExamDetailModal('${String(r.id).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700">
-                                Đáp Án / In
-                            </button>
-                            <button type="button" onclick="deleteExamRecord('${String(r.id).replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-bold hover:bg-red-200">
-                                Xóa
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join("");
-        }
-
-        function build50AnswerGridHtml(details, record = null) {
-            const labels = ["A", "B", "C", "D"];
-            const cells = [];
-            const fullKeyList = [];
-            const hasDetails = Array.isArray(details) && details.length > 0;
-            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record?.totalQuestions) || 0));
-            const correctQ = hasDetails
-                ? details.filter(d => d && d.chosen === d.answer).length
-                : Math.min(totalQ, Math.max(0, Number(record?.correctCount) || 0));
-
-            for (let i = 0; i < 50; i++) {
-                const item = hasDetails ? details[i] : null;
-                if (!item) {
-                    if (!hasDetails && i < totalQ) {
-                        const isEstimatedCorrect = i < correctQ;
-                        cells.push(`
-                            <div class="rounded-xl border p-2 text-center text-[11px] ${
-                                isEstimatedCorrect
-                                    ? "bg-emerald-50 border-emerald-300 text-emerald-900"
-                                    : "bg-red-50 border-red-300 text-red-900 font-bold"
-                            }">
-                                <div class="flex items-center justify-between font-bold">
-                                    <span>C.${i + 1}</span>
-                                    <span>${isEstimatedCorrect ? "Đúng*" : "Sai*"}</span>
-                                </div>
-                                <div class="font-mono mt-0.5">Tổng hợp</div>
-                            </div>
-                        `);
-                    } else {
-                        cells.push(`
-                            <div class="rounded-xl border border-slate-200 bg-slate-50 p-2 text-center text-[11px] text-slate-500">
-                                <div class="flex items-center justify-between font-bold">
-                                    <span>C.${i + 1}</span>
-                                    <span>Chưa có</span>
-                                </div>
-                                <div class="font-mono mt-0.5">—/—</div>
-                            </div>
-                        `);
-                    }
-                    continue;
-                }
-                const isCorrect = item.chosen === item.answer;
-                const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Trống";
-                const correctLabel = labels[item.answer] || "A";
-                fullKeyList.push(`Câu ${i + 1}: HS=${chosenLabel} | ĐA=${correctLabel} (${isCorrect ? "Đúng" : "Sai"})`);
-                cells.push(`
-                    <div class="rounded-xl border p-2 text-center text-[11px] ${
-                        isCorrect
-                            ? "bg-emerald-50 border-emerald-400 text-emerald-950"
-                            : "bg-red-100 border-red-500 text-red-950 font-bold"
-                    }">
-                        <div class="flex items-center justify-between font-extrabold">
-                            <span>C.${i + 1}</span>
-                            <span>${isCorrect ? "Đúng" : "Sai"}</span>
-                        </div>
-                        <div class="font-mono text-xs mt-0.5">
-                            HS:${chosenLabel} | ĐA:${correctLabel}
-                        </div>
-                    </div>
-                `);
-            }
-            return `
-                <div class="bg-white rounded-2xl border border-slate-300 p-4 shadow-sm space-y-2.5">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-extrabold uppercase tracking-wide text-slate-900">
-                            Đáp Án Trong Phiếu Chấm (Đủ 50 Câu: HS Chọn | Đáp Án Chuẩn • Báo Đúng / Sai)
-                        </span>
-                        <div class="flex items-center gap-3 text-xs font-bold">
-                            <span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">Đúng</span>
-                            <span class="px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-400">Sai</span>
-                            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">Chưa có</span>
-                        </div>
-                    </div>
-                    ${!hasDetails && totalQ > 0 ? `
-                        <div class="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
-                            Phiếu này trên đám mây chỉ lưu tổng hợp (${correctQ}/${totalQ} câu đúng), không có mảng chi tiết từng câu. Dấu * là đối chiếu theo số câu đúng/sai tổng hợp.
-                        </div>
-                    ` : ""}
-                    <div class="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                        ${cells.join("")}
-                    </div>
-                    ${fullKeyList.length ? `
-                        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-mono text-slate-700 leading-relaxed">
-                            <strong>Dải đáp án phiếu chấm:</strong> ${fullKeyList.join(" • ")}
-                        </div>
-                    ` : ""}
-                </div>
-            `;
-        }
-
-        function openExamDetailModal(id) {
-            const record = getExamRecords().find(r => String(r.id) === String(id));
-            if (!record) {
-                showToast("Không tìm thấy dữ liệu bài làm của thí sinh này!");
-                return;
-            }
-            currentlyViewedRecord = record;
-
-            const titleEl = document.getElementById("modal-exam-title");
-            const metaEl = document.getElementById("modal-exam-meta");
-            const bodyEl = document.getElementById("modal-exam-body");
-            const commentInp = document.getElementById("teacher-comment-input");
-            if (!titleEl || !metaEl || !bodyEl) return;
-
-            if (commentInp) commentInp.value = record.teacherComment || "";
-
-            const details = Array.isArray(record.details) ? record.details : [];
-            const wrongNumbers = details
-                .map((item, idx) => (item.chosen !== item.answer ? idx + 1 : null))
-                .filter(Boolean);
-
-            titleEl.textContent = `Phiếu Chấm & Đáp Án: ${record.studentName} — Lớp ${record.studentClass} (NH ${record.schoolYear || DEFAULT_SCHOOL_YEAR} • Mã đề ${record.examCode})`;
-            metaEl.innerHTML = `
-                <div class="flex flex-wrap gap-x-6 gap-y-1">
-                    <span><strong>Năm học:</strong> ${record.schoolYear || DEFAULT_SCHOOL_YEAR}</span>
-                    <span><strong>Kỳ kiểm tra:</strong> ${SEMESTER_LABELS[record.semester] || record.semester}</span>
-                    <span><strong>Điểm số:</strong> <span class="text-blue-700 font-extrabold">${Number(record.score).toFixed(2)} điểm</span> (${record.correctCount || 0}/${record.totalQuestions || 0} câu đúng)</span>
-                    <span><strong>Các câu làm sai:</strong> <span class="text-red-600 font-extrabold">${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có (Đúng 100%)"}</span></span>
-                    <span><strong>Nộp lúc:</strong> ${record.submittedAt || "---"}</span>
-                </div>
-            `;
-
-            refreshViewedStudentExamImagePreview();
-            document.getElementById("exam-detail-modal").classList.remove("hidden");
-        }
-
-        function refreshViewedStudentExamImagePreview() {
-            const bodyEl = document.getElementById("modal-exam-body");
-            if (!bodyEl || !currentlyViewedRecord) return;
-
-            const canvas = renderStudentExamToCanvas(currentlyViewedRecord);
-            const dataUrl = canvas.toDataURL("image/png");
-            currentlyViewedRecord.__latestPngUrl = dataUrl;
-
-            const details = Array.isArray(currentlyViewedRecord.details) ? currentlyViewedRecord.details : [];
-            const grid50Html = build50AnswerGridHtml(details, currentlyViewedRecord);
-
-            let detailHtml = "";
-            if (!details.length) {
-                detailHtml = `
-                    <div class="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">
-                        Phiếu điểm này chỉ lưu tổng hợp điểm (nộp trước khi bật lưu chi tiết từng câu).
-                    </div>
-                `;
-            } else {
-                const labels = ["A", "B", "C", "D"];
-                detailHtml = details.map((item, idx) => {
-                    const isCorrect = item.chosen === item.answer;
-                    const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Bỏ trống";
-                    const correctLabel = labels[item.answer] || "A";
-                    return `
-                        <div class="p-4 rounded-2xl border bg-white ${isCorrect ? "border-emerald-200" : "border-red-300 ring-1 ring-red-200"} space-y-2 text-xs sm:text-sm">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="font-bold text-slate-900">Câu ${idx + 1}: ${item.q}</div>
-                                <span class="px-2.5 py-0.5 rounded-full text-xs font-extrabold ${isCorrect ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}">
-                                    ${isCorrect ? "ĐÚNG (+)" : "CÂU SAI (×)"}
-                                </span>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                                ${(item.options || []).map((opt, oIdx) => {
-                                    let cls = "bg-slate-50 border-slate-200 text-slate-700";
-                                    let tag = "";
-                                    if (oIdx === item.answer && oIdx === item.chosen) {
-                                        cls = "bg-emerald-100 border-emerald-500 text-emerald-950 font-bold";
-                                        tag = " [HS chọn • Đáp án đúng]";
-                                    } else if (oIdx === item.answer) {
-                                        cls = "bg-emerald-50 border-emerald-400 text-emerald-900 font-bold";
-                                        tag = " [Đáp án đúng]";
-                                    } else if (oIdx === item.chosen) {
-                                        cls = "bg-red-100 border-red-500 text-red-950 font-bold";
-                                        tag = " [HS chọn SAI]";
-                                    }
-                                    return `<div class="px-3 py-2 rounded-xl border ${cls}"><strong>${labels[oIdx]}.</strong> ${opt}${tag}</div>`;
-                                }).join("")}
-                            </div>
-                            <div class="text-xs text-slate-600 pt-0.5">
-                                Học sinh chọn: <strong>${chosenLabel}</strong> • Đáp án chuẩn: <strong class="text-emerald-700">${correctLabel}</strong>
-                            </div>
-                        </div>
-                    `;
-                }).join("");
-            }
-
-            bodyEl.innerHTML = `
-                ${grid50Html}
-                <div class="bg-white rounded-2xl border border-slate-300 p-3 sm:p-4 shadow-sm space-y-2">
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                        <span class="text-xs font-extrabold uppercase tracking-wide text-indigo-800">
-                            Ảnh Phiếu Bài Làm Trực Tiếp (Có Đáp Án Phiếu Chấm 50 Câu • Tô đỏ câu sai • Kèm nhận xét)
-                        </span>
-                        <button type="button" onclick="printViewedStudentExamImage()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                            In Ảnh Này Ngay
-                        </button>
-                    </div>
-                    <div class="border border-slate-200 rounded-xl overflow-hidden bg-slate-50">
-                        <img src="${dataUrl}" alt="Ảnh bài làm của ${currentlyViewedRecord.studentName}" class="w-full h-auto block" />
-                    </div>
-                </div>
-                <details class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4">
-                    <summary class="cursor-pointer text-xs sm:text-sm font-extrabold text-slate-800">
-                        Xem thêm danh sách đối chiếu từng câu dạng thẻ (${details.length} câu)
-                    </summary>
-                    <div class="mt-3 space-y-3">${detailHtml}</div>
-                </details>
-            `;
-        }
-
-        async function saveTeacherCommentOnRecord() {
-            if (!currentlyViewedRecord) return;
-            const comment = (document.getElementById("teacher-comment-input")?.value || "").trim();
-            currentlyViewedRecord.teacherComment = comment;
-
-            const records = getExamRecords();
-            const idx = records.findIndex(r => String(r.id) === String(currentlyViewedRecord.id));
-            if (idx >= 0) {
-                records[idx].teacherComment = comment;
-                saveExamRecordsLocal(records);
-            }
-
-            refreshViewedStudentExamImagePreview();
-            renderRecordsTable();
-
-            const ssPayload = {
-                type: "HDTN_SUBMISSION",
-                school: SCHOOL_NAME,
-                teacher: TEACHER_NAME,
-                record: currentlyViewedRecord
-            };
-            const synced = await pushRecordToCloudAndServer(ssPayload);
-            showToast(synced ? "Đã lưu nhận xét giáo viên lên ảnh bài làm & đám mây!" : "Đã lưu nhận xét trên máy & cập nhật ảnh bài làm!");
-        }
-
-        function closeExamDetailModal() {
-            document.getElementById("exam-detail-modal")?.classList.add("hidden");
-            currentlyViewedRecord = null;
-        }
-
-        function buildPrintableStudentExamHtml(record) {
-            const labels = ["A", "B", "C", "D"];
-            const details = Array.isArray(record.details) ? record.details : [];
-            const semLabel = SEMESTER_LABELS[record.semester] || record.semester;
-            const syLabel = record.schoolYear || DEFAULT_SCHOOL_YEAR;
-            const wrongNumbers = details
-                .map((item, idx) => (item.chosen !== item.answer ? idx + 1 : null))
-                .filter(Boolean);
-            const teacherComment = (record.teacherComment || "").trim();
-
-            let gridRowsHtml = "";
-            const hasDetails = details.length > 0;
-            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record.totalQuestions) || 0));
-            const correctQ = hasDetails
-                ? details.filter(d => d && d.chosen === d.answer).length
-                : Math.min(totalQ, Math.max(0, Number(record.correctCount) || 0));
-
-            for (let r = 0; r < 5; r++) {
-                gridRowsHtml += "<tr>";
-                for (let c = 0; c < 10; c++) {
-                    const idx = r * 10 + c;
-                    const item = details[idx];
-                    if (!item) {
-                        if (!hasDetails && idx < totalQ) {
-                            const ok = idx < correctQ;
-                            gridRowsHtml += `<td style="border:1px solid ${ok ? "#16a34a" : "#dc2626"}; background:${ok ? "#f0fdf4" : "#fee2e2"}; color:${ok ? "#14532d" : "#7f1d1d"}; padding:4px; text-align:center; font-size:10pt;">
-                                <b>C.${idx + 1} (${ok ? "Đúng*" : "Sai*"})</b><br/>Tổng hợp
-                            </td>`;
-                        } else {
-                            gridRowsHtml += `<td style="border:1px solid #94a3b8; padding:4px; text-align:center; color:#64748b; font-size:10pt;"><b>C.${idx + 1}</b><br/>—</td>`;
-                        }
-                    } else {
-                        const isCorrect = item.chosen === item.answer;
-                        const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Trống";
-                        const correctLabel = labels[item.answer] || "A";
-                        gridRowsHtml += `<td style="border:1px solid ${isCorrect ? "#16a34a" : "#dc2626"}; background:${isCorrect ? "#f0fdf4" : "#fee2e2"}; color:${isCorrect ? "#14532d" : "#7f1d1d"}; padding:4px; text-align:center; font-size:10pt;">
-                            <b>C.${idx + 1} (${isCorrect ? "Đúng" : "Sai"})</b><br/>HS:${chosenLabel} | ĐA:${correctLabel}
-                        </td>`;
-                    }
-                }
-                gridRowsHtml += "</tr>";
-            }
-
-            let questionsHtml = "";
-            if (!details.length) {
-                questionsHtml = `<p><i>Phiếu lưu tổng hợp điểm (không có chi tiết từng câu).</i></p>`;
-            } else {
-                questionsHtml = details.map((item, idx) => {
-                    const isCorrect = item.chosen === item.answer;
-                    const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Không chọn";
-                    const correctLabel = labels[item.answer] || "A";
-                    const statusMark = isCorrect ? "ĐÚNG" : "SAI";
-                    const optsHtml = (item.options || []).map((opt, oIdx) => {
-                        const markChosen = oIdx === item.chosen ? " <b>[HS chọn]</b>" : "";
-                        const markCorrect = oIdx === item.answer ? " <u>(Đáp án đúng)</u>" : "";
-                        return `<div style="margin-left:16px;">${labels[oIdx]}. ${opt}${markChosen}${markCorrect}</div>`;
-                    }).join("");
-
-                    return `
-                        <div style="margin-bottom:10px; padding:6px 8px; border:1px solid ${isCorrect ? "#cbd5e1" : "#dc2626"}; background:${isCorrect ? "#ffffff" : "#fef2f2"}; page-break-inside:avoid;">
-                            <div><b>Câu ${idx + 1}:</b> ${item.q} <i>(HS chọn: <b>${chosenLabel}</b> | Đáp án: <b>${correctLabel}</b> → <b style="color:${isCorrect ? "#15803d" : "#b91c1c"};">${statusMark}</b>)</i></div>
-                            ${optsHtml}
-                        </div>
-                    `;
-                }).join("");
-            }
-
-            return `
-                <html xmlns:o='urn:schemas-microsoft-com:office:office' xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
-                <head>
-                    <meta charset="utf-8" />
-                    <title>Bai_Thi_${record.studentClass}_${record.studentName}</title>
-                    <style>
-                        @page { size: A4 portrait; margin: 8mm; }
-                        html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
-                        body { font-family: "Times New Roman", serif; font-size: 11.5pt; line-height: 1.3; color: #000; }
-                        .a4-sheet {
-                            width: 100%;
-                            min-height: 277mm;
-                            box-sizing: border-box;
-                            display: flex;
-                            flex-direction: column;
-                            justify-content: space-between;
-                        }
-                        table.header { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-                        table.header td { text-align: center; font-weight: bold; vertical-align: top; }
-                        .box-info { border: 1px solid #000; padding: 7px 10px; margin-bottom: 10px; }
-                        table.grid-50 { width: 100%; border-collapse: collapse; table-layout: fixed; }
-                        table.grid-50 td { height: 15mm; vertical-align: middle; }
-                        .sign-block { width: 100%; margin-top: auto; padding-top: 26mm; text-align: center; }
-                        @media print {
-                            .a4-sheet { height: 278mm; min-height: 0; page-break-after: avoid; break-after: avoid; }
-                        }
-                    </style>
-                </head>
-                <body>
-                    <div class="a4-sheet">
-                        <div>
-                            <table class="header">
-                                <tr>
-                                    <td>SỞ GD-ĐT QUẢNG TRỊ<br/>TRUNG TÂM GDNN-GDTX GIO LINH</td>
-                                    <td>PHIẾU CHẤM BÀI LÀM&nbsp;&nbsp;${semLabel.toUpperCase()}<br/>Năm Học: ${syLabel}<br/>Môn: Hoạt động trải nghiệm</td>
-                                </tr>
-                            </table>
-                            <div class="box-info">
-                                <div><b>Họ và tên thí sinh:</b> ${record.studentName} &nbsp;&nbsp;&nbsp;&nbsp; <b>Lớp:</b> ${record.studentClass} &nbsp;&nbsp;&nbsp;&nbsp; <b>Mã đề:</b> ${record.examCode}</div>
-                                <div><b>Điểm bài thi:</b> <span style="font-size:14pt;">${Number(record.score).toFixed(2)} điểm</span> (Đúng ${record.correctCount || 0}/${record.totalQuestions || 0} câu) &nbsp;&nbsp;&nbsp;&nbsp; <b>Trạng thái:</b> ${record.status || "Hợp lệ"}</div>
-                                <div><b>Các câu làm sai:</b> ${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có"} &nbsp;&nbsp;&nbsp;&nbsp; <b>Nộp lúc:</b> ${record.submittedAt || ""}</div>
-                                <div style="margin-top:4px;"><b>Nhận xét của giáo viên:</b> ${teacherComment || "........................................................................................................................"}</div>
-                            </div>
-                            <div>
-                                <div style="font-weight:bold; margin-bottom:5px;">ĐÁP ÁN TRONG PHIẾU CHẤM (ĐỦ 50 CÂU • HS CHỌN | ĐÁP ÁN CHUẨN):</div>
-                                <table class="grid-50">${gridRowsHtml}</table>
-                            </div>
-                        </div>
-                        <table class="sign-block">
-                            <tr>
-                                <td style="width:50%;"><b>Thí sinh dự thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>${record.studentName}</td>
-                                <td style="width:50%;"><b>Giáo viên coi/chấm thi</b><br/><i>(Ký, ghi rõ họ tên)</i><br/><br/><br/>........................................</td>
-                            </tr>
-                        </table>
-                    </div>
-                </body>
-                </html>
-            `;
-        }
-
-        function wrapCanvasText(ctx, text, maxWidth) {
-            const words = String(text || "").split(/\s+/);
-            const lines = [];
-            let currentLine = "";
-            for (const word of words) {
-                const testLine = currentLine ? `${currentLine} ${word}` : word;
-                if (ctx.measureText(testLine).width > maxWidth && currentLine) {
-                    lines.push(currentLine);
-                    currentLine = word;
-                } else {
-                    currentLine = testLine;
-                }
-            }
-            if (currentLine) lines.push(currentLine);
-            return lines.length ? lines : [""];
-        }
-
-        function renderStudentExamToCanvas(record) {
-            const labels = ["A", "B", "C", "D"];
-            const details = Array.isArray(record.details) ? record.details : [];
-            const semLabel = SEMESTER_LABELS[record.semester] || record.semester;
-            const syLabel = record.schoolYear || DEFAULT_SCHOOL_YEAR;
-            const wrongNumbers = details
-                .map((item, idx) => (item.chosen !== item.answer ? idx + 1 : null))
-                .filter(Boolean);
-            const teacherComment = (record.teacherComment || "").trim();
-
-            // Khung tỷ lệ chuẩn trang A4 dọc (1240 x 1754) để in 1 tờ A4 gọn đẹp
-            const width = 1240;
-            const totalHeight = 1754;
-            const paddingX = 56;
-            const contentWidth = width - paddingX * 2;
-
-            const measureCanvas = document.createElement("canvas");
-            const mCtx = measureCanvas.getContext("2d");
-
-            mCtx.font = "bold 20px Arial, sans-serif";
-            const wrongSummaryText = `Các câu làm sai: ${wrongNumbers.length ? "Câu " + wrongNumbers.join(", ") : "Không có (Đúng 100%)"}`;
-            const wrongSummaryLines = wrapCanvasText(mCtx, wrongSummaryText, contentWidth - 40);
-
-            mCtx.font = "bold 20px Arial, sans-serif";
-            const commentText = `Nhận xét của giáo viên: ${teacherComment || "(Chưa có nhận xét)"}`;
-            const commentLines = wrapCanvasText(mCtx, commentText, contentWidth - 40);
-
-            const infoBoxHeight = Math.max(150, 118 + wrongSummaryLines.length * 26 + commentLines.length * 27);
-
-            const canvas = document.createElement("canvas");
-            canvas.width = width;
-            canvas.height = totalHeight;
-            const ctx = canvas.getContext("2d");
-
-            ctx.fillStyle = "#ffffff";
-            ctx.fillRect(0, 0, width, totalHeight);
-
-            // Header chuẩn A4
-            ctx.fillStyle = "#0f172a";
-            ctx.textAlign = "center";
-            ctx.font = "bold 22px Arial, sans-serif";
-            ctx.fillText("SỞ GD-ĐT QUẢNG TRỊ", paddingX + contentWidth * 0.24, 58);
-            ctx.fillText("TRUNG TÂM GDNN-GDTX GIO LINH", paddingX + contentWidth * 0.24, 88);
-
-            ctx.font = "bold 26px Arial, sans-serif";
-            ctx.fillText(`PHIẾU CHẤM BÀI LÀM  ${semLabel.toUpperCase()}`, paddingX + contentWidth * 0.70, 58);
-            ctx.font = "bold 20px Arial, sans-serif";
-            ctx.fillText(`Năm Học: ${syLabel}`, paddingX + contentWidth * 0.70, 88);
-            ctx.fillText("Môn: Hoạt động trải nghiệm", paddingX + contentWidth * 0.70, 116);
-
-            // Khung thông tin thí sinh
-            const infoTop = 142;
-            ctx.fillStyle = "#f8fafc";
-            ctx.strokeStyle = "#334155";
-            ctx.lineWidth = 2.5;
-            ctx.fillRect(paddingX, infoTop, contentWidth, infoBoxHeight);
-            ctx.strokeRect(paddingX, infoTop, contentWidth, infoBoxHeight);
-
-            ctx.textAlign = "left";
-            ctx.fillStyle = "#0f172a";
-            ctx.font = "bold 22px Arial, sans-serif";
-            ctx.fillText(`Họ và tên thí sinh: ${record.studentName}`, paddingX + 22, infoTop + 38);
-            ctx.fillText(`Lớp: ${record.studentClass}  •  Năm học: ${syLabel}  •  Mã đề: ${record.examCode}`, paddingX + 540, infoTop + 38);
-
-            ctx.fillStyle = record.cheated ? "#b91c1c" : "#1d4ed8";
-            ctx.font = "bold 25px Arial, sans-serif";
-            ctx.fillText(
-                `Điểm bài thi: ${Number(record.score).toFixed(2)} điểm (Đúng ${record.correctCount || 0}/${record.totalQuestions || 0} câu)`,
-                paddingX + 22,
-                infoTop + 76
-            );
-
-            ctx.fillStyle = "#334155";
-            ctx.font = "20px Arial, sans-serif";
-            ctx.fillText(`Trạng thái: ${record.status || "Hợp lệ"}    •    Thời gian nộp: ${record.submittedAt || ""}`, paddingX + 22, infoTop + 108);
-
-            let metaY = infoTop + 138;
-            ctx.fillStyle = wrongNumbers.length ? "#b91c1c" : "#15803d";
-            ctx.font = "bold 20px Arial, sans-serif";
-            for (const line of wrongSummaryLines) {
-                ctx.fillText(line, paddingX + 22, metaY);
-                metaY += 26;
-            }
-
-            ctx.fillStyle = "#1e1b4b";
-            ctx.font = "bold 20px Arial, sans-serif";
-            for (const line of commentLines) {
-                ctx.fillText(line, paddingX + 22, metaY);
-                metaY += 27;
-            }
-
-            // Bảng ô lưới 50 câu mở rộng cho dễ nhìn, căn xuống dưới trang A4
-            const signBlockHeight = 205;
-            const signTop = totalHeight - signBlockHeight - 44;
-            const gridTop = infoTop + infoBoxHeight + 48;
-            const gridAvailableHeight = Math.max(460, signTop - gridTop - 52);
-
-            ctx.fillStyle = "#0f172a";
-            ctx.textAlign = "left";
-            ctx.font = "bold 21px Arial, sans-serif";
-            ctx.fillText("ĐÁP ÁN TRONG PHIẾU CHẤM (50 CÂU • HS CHỌN / ĐÁP ÁN CHUẨN • ĐÚNG / SAI):", paddingX, gridTop);
-
-            const cols = 10;
-            const rows = 5;
-            const gapX = 6;
-            const gapY = 8;
-            const cellsStartY = gridTop + 20;
-            const cellW = (contentWidth - gapX * (cols - 1)) / cols;
-            const cellH = (gridAvailableHeight - gapY * (rows - 1)) / rows;
-
-            const hasDetails = details.length > 0;
-            const totalQ = hasDetails ? details.length : Math.min(50, Math.max(0, Number(record.totalQuestions) || 0));
-            const correctQ = hasDetails
-                ? details.filter(d => d && d.chosen === d.answer).length
-                : Math.min(totalQ, Math.max(0, Number(record.correctCount) || 0));
-
-            for (let idx = 0; idx < 50; idx++) {
-                const r = Math.floor(idx / cols);
-                const c = idx % cols;
-                const cx = paddingX + c * (cellW + gapX);
-                const cy = cellsStartY + r * (cellH + gapY);
-                const item = details[idx];
-
-                if (!item) {
-                    if (!hasDetails && idx < totalQ) {
-                        const ok = idx < correctQ;
-                        ctx.fillStyle = ok ? "#dcfce7" : "#fee2e2";
-                        ctx.strokeStyle = ok ? "#16a34a" : "#dc2626";
-                        ctx.lineWidth = 2;
-                        ctx.fillRect(cx, cy, cellW, cellH);
-                        ctx.strokeRect(cx, cy, cellW, cellH);
-
-                        ctx.fillStyle = ok ? "#14532d" : "#7f1d1d";
-                        ctx.textAlign = "center";
-                        ctx.font = "bold 17px Arial, sans-serif";
-                        ctx.fillText(`C.${idx + 1} ${ok ? "Đúng*" : "Sai*"}`, cx + cellW / 2, cy + cellH * 0.42);
-                        ctx.font = "15px Arial, sans-serif";
-                        ctx.fillText("Tổng hợp", cx + cellW / 2, cy + cellH * 0.75);
-                    } else {
-                        ctx.fillStyle = "#f8fafc";
-                        ctx.strokeStyle = "#cbd5e1";
-                        ctx.lineWidth = 1.5;
-                        ctx.fillRect(cx, cy, cellW, cellH);
-                        ctx.strokeRect(cx, cy, cellW, cellH);
-
-                        ctx.fillStyle = "#64748b";
-                        ctx.textAlign = "center";
-                        ctx.font = "bold 17px Arial, sans-serif";
-                        ctx.fillText(`C.${idx + 1}`, cx + cellW / 2, cy + cellH * 0.44);
-                        ctx.font = "16px Arial, sans-serif";
-                        ctx.fillText("—", cx + cellW / 2, cy + cellH * 0.76);
-                    }
-                } else {
-                    const isCorrect = item.chosen === item.answer;
-                    const chosenLabel = item.chosen >= 0 ? labels[item.chosen] : "Trống";
-                    const correctLabel = labels[item.answer] || "A";
-
-                    ctx.fillStyle = isCorrect ? "#dcfce7" : "#fee2e2";
-                    ctx.strokeStyle = isCorrect ? "#16a34a" : "#dc2626";
-                    ctx.lineWidth = isCorrect ? 2 : 2.5;
-                    ctx.fillRect(cx, cy, cellW, cellH);
-                    ctx.strokeRect(cx, cy, cellW, cellH);
-
-                    ctx.fillStyle = isCorrect ? "#14532d" : "#7f1d1d";
-                    ctx.textAlign = "center";
-                    ctx.font = "bold 17px Arial, sans-serif";
-                    ctx.fillText(`C.${idx + 1} ${isCorrect ? "Đúng" : "Sai"}`, cx + cellW / 2, cy + cellH * 0.40);
-                    ctx.font = "bold 15px Arial, sans-serif";
-                    ctx.fillText(`HS:${chosenLabel}|ĐA:${correctLabel}`, cx + cellW / 2, cy + cellH * 0.74);
-                }
-            }
-
-            // Chữ ký đặt gần sát mép dưới trang A4
-            ctx.fillStyle = "#0f172a";
-            ctx.textAlign = "center";
-            ctx.font = "bold 22px Arial, sans-serif";
-            ctx.fillText("Thí sinh dự thi", paddingX + contentWidth * 0.25, signTop + 26);
-            ctx.fillText("Giáo viên coi/chấm thi", paddingX + contentWidth * 0.75, signTop + 26);
-
-            ctx.font = "italic 19px Arial, sans-serif";
-            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.25, signTop + 56);
-            ctx.fillText("(Ký, ghi rõ họ tên)", paddingX + contentWidth * 0.75, signTop + 56);
-
-            ctx.font = "bold 22px Arial, sans-serif";
-            ctx.fillText(record.studentName || "", paddingX + contentWidth * 0.25, signTop + 150);
-            ctx.fillText("........................................", paddingX + contentWidth * 0.75, signTop + 150);
-
-            return canvas;
-        }
-
-        function printViewedStudentExamImage() {
-            if (!currentlyViewedRecord) return;
-            const r = currentlyViewedRecord;
-            const dataUrl = r.__latestPngUrl || renderStudentExamToCanvas(r).toDataURL("image/png");
-            const win = window.open("", "_blank", "width=950,height=780");
-            if (!win) {
-                showToast("Trình duyệt đang chặn cửa sổ in! Hãy cho phép bật popup.");
-                return;
-            }
-            win.document.open();
-            win.document.write(`
-                <html>
-                <head><title>In_Bai_Thi_${r.studentClass}_${r.studentName}</title></head>
-                <body style="margin:0; text-align:center; background:#fff;">
-                    <img src="${dataUrl}" style="max-width:100%; height:auto;" onload="setTimeout(function(){window.print();}, 250);" />
-                </body>
-                </html>
-            `);
-            win.document.close();
-        }
-
-        function downloadViewedStudentExamImage() {
-            if (!currentlyViewedRecord) return;
-            const r = currentlyViewedRecord;
-            const dataUrl = r.__latestPngUrl || renderStudentExamToCanvas(r).toDataURL("image/png");
-
-            const safeName = (r.studentName || "HocSinh").replace(/\s+/g, "_");
-            const fileName = `BaiThi_${r.studentClass}_${safeName}_NH${r.schoolYear || DEFAULT_SCHOOL_YEAR}_MaDe${r.examCode}.png`;
-
-            const a = document.createElement("a");
-            a.href = dataUrl;
-            a.download = fileName;
-            a.click();
-            showToast("Đã tải file ảnh bài thi (.png) về máy!");
-        }
-
-        function printViewedStudentExam() {
-            if (!currentlyViewedRecord) return;
-            const win = window.open("", "_blank", "width=900,height=750");
-            if (!win) {
-                showToast("Trình duyệt đang chặn cửa sổ in! Hãy cho phép bật popup.");
-                return;
-            }
-            win.document.open();
-            win.document.write(buildPrintableStudentExamHtml(currentlyViewedRecord));
-            win.document.close();
-            win.focus();
-            setTimeout(() => win.print(), 350);
-        }
-
-        function downloadViewedStudentExamWord() {
-            if (!currentlyViewedRecord) return;
-            const r = currentlyViewedRecord;
-            const html = buildPrintableStudentExamHtml(r);
-            const blob = new Blob(["\uFEFF", html], { type: "application/msword" });
-            const a = document.createElement("a");
-            a.href = URL.createObjectURL(blob);
-            const safeName = (r.studentName || "HocSinh").replace(/\s+/g, "_");
-            a.download = `BaiThi_${r.studentClass}_${safeName}_NH${r.schoolYear || DEFAULT_SCHOOL_YEAR}_MaDe${r.examCode}.doc`;
-            a.click();
-        }
-
-        async function deleteExamRecord(id) {
-            const filtered = getExamRecords().filter(r => String(r.id) !== String(id));
-            saveExamRecordsLocal(filtered);
-            renderRecordsTable();
-            const safeId = String(id).replace(/[^a-zA-Z0-9_-]/g, "_");
-            const cloudBase = getCloudBaseUrl();
-            if (cloudBase) {
-                fetch(`${cloudBase}/hdtn_records/${safeId}.json`, { method: "DELETE" }).catch(() => {});
-            }
-            if (isLocalServerCapable()) {
-                fetch(`${getServerBaseUrl()}/api/records/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => {});
+            if (tab === "locks") {
+                fetchDeviceLocksFromCloud(true);
+                fetchRegisteredDevicesFromCloud(true);
             }
         }
 
@@ -2270,7 +2043,7 @@
                 : allRecords.filter(r => (r.schoolYear || DEFAULT_SCHOOL_YEAR) === yearFilter);
             const labels = ["A", "B", "C", "D"];
 
-            const rows = [["Ho Ten", "Lop", "Nam Hoc", "Ky Thi", "Ma De", "Diem", "Dap An Trong Phieu Cham", "Trang Thai", "Nhan Xet GV", "Thoi Gian"]];
+            const rows = [["Ho Ten", "Lop", "Nam Hoc", "Ky Thi", "Ma De", "Diem", "Thiet Bi", "Ma Van Tay", "Dap An Trong Phieu Cham", "Trang Thai", "Nhan Xet GV", "Thoi Gian"]];
             records.forEach(r => {
                 const ansSummary = Array.isArray(r.details) && r.details.length
                     ? r.details.map((item, idx) => {
@@ -2286,6 +2059,8 @@
                     SEMESTER_LABELS[r.semester] || r.semester,
                     r.examCode,
                     Number(r.score).toFixed(2),
+                    `"${(r.deviceSummary || "").replace(/"/g, '""')}"`,
+                    r.deviceFingerprint || "",
                     `"${ansSummary}"`,
                     `"${(r.status || "").replace(/"/g, '""')}"`,
                     `"${(r.teacherComment || "").replace(/"/g, '""')}"`,
@@ -2619,6 +2394,7 @@
             updateClassOptions();
             updateOfflineQueueBanner();
             regenerateWordExamCodes();
+            renderStudentDeviceSummary();
             const cloudInp = document.getElementById("cloud-endpoint-input");
             if (cloudInp) cloudInp.value = getCloudBaseUrl();
             const badge = document.getElementById("server-status-badge");
@@ -2626,6 +2402,8 @@
                 badge.textContent = isLocalServerCapable() ? "Local + Cloud" : "Cloud-Only (GitHub/Web)";
             }
             updateStudentAvailableBankInfo();
+            await checkCurrentDeviceLock(false);
+            await registerStudentDevicePresence("Mở chương trình thi", true);
             await syncBankFromCloudAndServer(false);
             syncPendingOfflineRecords(false);
             if ("serviceWorker" in navigator && window.location.protocol !== "file:") {

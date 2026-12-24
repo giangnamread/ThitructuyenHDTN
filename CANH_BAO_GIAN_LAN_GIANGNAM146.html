@@ -66,7 +66,7 @@
 
         <!-- BANNER VI PHẠM MỚI NHẤT -->
         <section id="latest-alert-banner" class="hidden bg-red-600 text-white rounded-3xl p-5 border-2 border-red-300 alarm-ring">
-            <div class="text-xs uppercase font-extrabold tracking-wider text-red-100">Vi phạm mới nhất — Bài thi đã bị hủy 0.0 điểm</div>
+            <div class="text-xs uppercase font-extrabold tracking-wider text-red-100">Vi phạm mới nhất — Bài thi đã bị hủy 0.0 điểm & khóa thiết bị</div>
             <div id="latest-alert-title" class="text-xl sm:text-2xl font-black mt-1">---</div>
             <div id="latest-alert-sub" class="text-sm text-red-100 mt-1">---</div>
         </section>
@@ -86,6 +86,7 @@
                             <th class="p-3">Thí sinh</th>
                             <th class="p-3">Lớp</th>
                             <th class="p-3">Mã đề</th>
+                            <th class="p-3">Thiết bị & Cấu hình</th>
                             <th class="p-3">Lý do hủy bài</th>
                             <th class="p-3">Thời gian</th>
                             <th class="p-3 text-right">Hành động</th>
@@ -149,14 +150,14 @@
                 document.getElementById("latest-alert-title").textContent =
                     `${top.studentName || "Thí sinh"} — Lớp ${top.studentClass || "?"} (Mã đề ${top.examCode || "---"})`;
                 document.getElementById("latest-alert-sub").textContent =
-                    `Lý do: ${top.reason || "Rời giao diện thi"} • Lúc ${top.time || ""}`;
+                    `Lý do: ${top.reason || "Rời giao diện thi"}${top.deviceSummary ? ` • Thiết bị: ${top.deviceSummary}` : ""} • Lúc ${top.time || ""}`;
             } else {
                 banner.classList.add("hidden");
             }
 
             const tbody = document.getElementById("alerts-tbody");
             if (!list.length) {
-                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Chưa có cảnh báo gian lận nào trên giangnam146-8081e.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="7" class="p-6 text-center text-slate-400">Chưa có cảnh báo gian lận nào trên giangnam146-8081e.</td></tr>`;
                 return;
             }
 
@@ -165,6 +166,10 @@
                     <td class="p-3 font-extrabold text-red-300">${a.studentName || "---"}</td>
                     <td class="p-3 font-bold">${a.studentClass || "---"}</td>
                     <td class="p-3 font-mono">${a.examCode || "---"}</td>
+                    <td class="p-3 text-xs text-slate-200 font-mono">
+                        <div>${a.deviceSummary || `${a.deviceType || "Thiết bị"} ${a.deviceModel || ""}`}</div>
+                        ${a.deviceFingerprint ? `<div class="text-red-300">${a.deviceFingerprint}</div>` : ""}
+                    </td>
                     <td class="p-3 text-amber-200 font-semibold">${a.reason || "---"}</td>
                     <td class="p-3 text-xs text-slate-400 font-mono">${a.time || ""}</td>
                     <td class="p-3 text-right">
@@ -215,9 +220,7 @@
                 eventSource = new EventSource(streamUrl);
                 eventSource.addEventListener("put", () => fetchAllAlerts(true));
                 eventSource.addEventListener("patch", () => fetchAllAlerts(true));
-                eventSource.onerror = () => {
-                    // Fallback polling vẫn chạy mỗi 3 giây
-                };
+                eventSource.onerror = () => {};
             } catch (e) {}
         }
 
@@ -258,13 +261,15 @@
         }
 
         function downloadAlertsCsv() {
-            const rows = [["Ho Ten", "Lop", "Ma De", "Ky Thi", "Ly Do Huy Bai", "Thoi Gian"]];
+            const rows = [["Ho Ten", "Lop", "Ma De", "Ky Thi", "Thiet Bi", "Ma Van Tay", "Ly Do Huy Bai", "Thoi Gian"]];
             alertsCache.forEach(a => {
                 rows.push([
                     `"${(a.studentName || "").replace(/"/g, '""')}"`,
                     a.studentClass || "",
                     a.examCode || "",
                     a.semester || "",
+                    `"${(a.deviceSummary || "").replace(/"/g, '""')}"`,
+                    a.deviceFingerprint || "",
                     `"${(a.reason || "").replace(/"/g, '""')}"`,
                     `"${a.time || ""}"`
                 ]);
